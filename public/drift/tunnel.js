@@ -182,10 +182,15 @@ function lights(time){
     float a=.6*sin(t*.48+i)+i*1.9;
     vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*p;
     float core=i<.5?r:i<1.5?length(q*vec2(.72,1.29)):i<2.5?(.79*abs(q.x)+.92*abs(q.y)):length(vec2(abs(q.x)-.038,q.y)*vec2(1.5,1.));
-    float w=q.y+.075*sin(q.x*7.)*q.x+.09*q.x;
-    float wisp=exp(-abs(w)*95.-q.x*4.)*smoothstep(.05,.19,q.x);
-    float ring=exp(-83.*abs(length(q*vec2(.86,1.14))-.186));
-    vec3 light=hue*(.49*exp(-3.98*r)+1.3*exp(-15.*r)+.33*ring+1.45*wisp);
+    // Overlapping petals keep the glow centered as the current turns.
+    float theta=atan(q.y,q.x+1.e-6);
+    float petal=cos(4.*theta+.73*sin(t*.56+i)+.62*sin(3.*theta));
+    float fold=sin(3.*theta-.51*t+i);
+    float inner=r-.173-.032*petal-.014*fold;
+    float outer=r-.225+.043*fold-.022*petal;
+    float corona=(.33+.16*fold)*exp(-65.*abs(inner))
+                +(.17+.13*petal)*exp(-49.*abs(outer));
+    vec3 light=hue*(.49*exp(-3.98*r)+1.3*exp(-15.*r)+corona);
     light+=vec3(1.,.98,.93)*(1.-smoothstep(.073,.115,core));
     gl_FragColor=vec4(light,v.y*(1.-smoothstep(.73,1.,r)));
    }`
