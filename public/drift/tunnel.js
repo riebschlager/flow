@@ -76,9 +76,9 @@ varying vec3 eye,surface;
 varying vec2 st;
 vec2 noise2d(vec2 p){return texture2D(flow,p).rg-.5;}
 `;
-function walls(geometry,time){
+function walls(geometry,time,lens){
  const mesh=new T.Mesh(geometry,new T.ShaderMaterial({
-  uniforms:{t:time,flow:{value:noiseMap()}},side:T.DoubleSide,
+  uniforms:{t:time,lens,flow:{value:noiseMap()}},side:T.DoubleSide,
   vertexShader:common+`
    attribute vec3 radial;
    attribute vec3 along;
@@ -103,12 +103,16 @@ function walls(geometry,time){
     gl_Position=projectionMatrix*view;
    }`,
   fragmentShader:common+`
+   uniform vec3 lens;
    float silk(float x,float w){return w/(w+x*x);}
    void main(){
     float d=length(eye);
     vec3 n=normalize(surface);
     float rim=pow(1.-abs(dot(n,normalize(eye))),2.);
     vec2 p=st+vec2(.004*t,-.005*t);
+    vec2 hand=(gl_FragCoord.xy-lens.xy)/lens.z;
+    float wake=1.-smoothstep(.04,2.56,dot(hand,hand));
+    p+=.008*wake*(hand+.29*vec2(-hand.y,hand.x));
     vec2 a=noise2d(p);
     vec2 b=noise2d(p*vec2(3.,1.65)+.31*a-vec2(.015*t,.003*t));
     vec2 c=noise2d(p*vec2(8.,4.3)+.58*b+.39*a+.009*t);
@@ -150,26 +154,29 @@ function walls(geometry,time){
  return mesh;
 }
 
-const dustCount=1100,count=15,spacing=.84;
+const dustCount=1100,count=15,spacing=.84,grains=20;
 function lights(time){
- const geo=new T.BufferGeometry(),total=dustCount+count;
+ const geo=new T.BufferGeometry(),total=dustCount+count*(1+grains);
  const positions=attribute(geo,'position',total,3),style=attribute(geo,'style',total,3);
- const scale={value:1};
+ const focus=attribute(geo,'focus',total,1),scale={value:1};
  const points=new T.Points(geo,new T.ShaderMaterial({
   transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{t:time,scale},
   vertexShader:`
    uniform float scale;
+   attribute float focus;
    attribute vec3 style;
    varying vec3 v;
+   varying float clarity;
    void main(){
     vec4 p=modelViewMatrix*vec4(position,1.);
     gl_Position=projectionMatrix*p;
     gl_PointSize=scale*style.x;
-    v=style;
+    v=style;clarity=focus;
    }`,
   fragmentShader:`
    uniform float t;
    varying vec3 v;
+   varying float clarity;
    void main(){
     vec2 p=gl_PointCoord*2.-1.;
     float r=length(p);
@@ -179,6 +186,10 @@ function lights(time){
     }
     float i=v.z;
     vec3 hue=i<.5?vec3(1.,.49,.21):i<1.5?vec3(1.,.79,.29):i<2.5?vec3(.17,.91,1.):vec3(.69,.48,1.);
+    if(clarity<0.){
+     gl_FragColor=vec4(mix(hue,vec3(1.),.36),v.y*exp(-5.*r*r));
+     return;
+    }
     float a=.6*sin(t*.48+i)+i*1.9;
     vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*p;
     float core=i<.5?r:i<1.5?length(q*vec2(.72,1.29)):i<2.5?(.79*abs(q.x)+.92*abs(q.y)):length(vec2(abs(q.x)-.038,q.y)*vec2(1.5,1.));
@@ -190,27 +201,52 @@ function lights(time){
     float outer=r-.225+.043*fold-.022*petal;
     float corona=(.33+.16*fold)*exp(-65.*abs(inner))
                 +(.17+.13*petal)*exp(-49.*abs(outer));
-    vec3 light=hue*(.49*exp(-3.98*r)+1.3*exp(-15.*r)+corona);
-    light+=vec3(1.,.98,.93)*(1.-smoothstep(.073,.115,core));
+    vec3 light=hue*(.49*exp(-3.98*r)+(.52+.78*clarity)*exp(-15.*r)+corona);
+    light+=vec3(1.,.98,.93)*clarity*(1.-smoothstep(.073,.115,core));
     gl_FragColor=vec4(light,v.y*(1.-smoothstep(.73,1.,r)));
    }`
  }));
  points.frustumCulled=false;
- return {points,positions,style,scale};
+ return {points,positions,style,focus,scale};
+}
+
+// Conservative sight corridor. Even at the deepest trough the wall radius
+// exceeds 3.49. Test the chord to the eye against the curved centerline.
+const sight=new V(),spine=new V();
+export function inView(camera,point,start,d){
+ for(let j=1;j<=6;j++){
+  const u=j/6;
+  sight.lerpVectors(camera.position,point,u);
+  if(sight.distanceToSquared(center(start+d*u,spine))>3.34**2)return false;
+ }
+ return true;
+}
+
+export function project(m,camera,w,h,start){
+ const ndc=sight.copy(m.point).project(camera);
+ m.x=(1+ndc.x)*w*.5;m.y=(1-ndc.y)*h*.5;
+ m.visible=m.depth>1.99&&m.depth<11.04&&Math.abs(ndc.z)<1&&Math.abs(ndc.x)<1&&Math.abs(ndc.y)<1&&inView(camera,m.point,start,m.depth);
+}
+
+function spawn(m,id,s){
+ const group=Math.floor(id/7),index=id%7;
+ Object.assign(m,{id,s,voice:index<3?[2,0,1][group%2?2-index:index]:(id+2)%4,group,index,
+  stage:'distant',waiting:false,cloud:null,sample:null,age:0,strength:0,pullX:0,pullY:0,glow:0});
+ return m;
 }
 
 export function createCurrent(canvas){
  const renderer=canvas&&new T.WebGLRenderer({canvas,alpha:false,antialias:true});
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(74,1,.1,62),path=tube(),time={value:0},wallTime={value:0};
- const swarm=lights(time),{positions,style}=swarm;
+ const swarm=lights(time),{positions,style,focus}=swarm,lens={value:new V(0,0,1)};
  if(renderer){
   renderer.setClearColor(0x0e2d41);
-  scene.add(walls(path.geometry,wallTime),swarm.points);
+  scene.add(walls(path.geometry,wallTime,lens),swarm.points);
  }
  const q=new T.Quaternion(),p=new V(),offset=new V(),axis=new V(),origin=new V(),aim=new V(),rotation=new T.Quaternion();
- const motes=Array.from({length:count},(_,i)=>({id:i,voice:(i+2)%4,s:2+i*spacing,hit:false}));
+ const motes=Array.from({length:count},(_,i)=>spawn({point:new V()},i,2+i*spacing));
  const dust=Array.from({length:dustCount},()=>[Math.random()*26,Math.random()*turn,Math.sqrt(Math.random())*4.6,Math.random()]);
- let dirty=true,drift=0,distance=0,next=count,width,height,px=0,py=0,initialized=false,lead=null;
+ let dirty=true,drift=0,distance=0,next=count,width,height,px=0,py=0,initialized=false,lead=null,restAt=Infinity,restX=0,restY=0,still=0;
  function resize(w,h){
   dirty=true;width=w;height=h;camera.aspect=w/h;
   camera.fov=74+max(0,1-w/h)*33;camera.updateProjectionMatrix();
@@ -219,15 +255,45 @@ export function createCurrent(canvas){
    renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);swarm.scale.value=ratio;
   }
  }
- function welcome(){
-  lead=motes.reduce((a,b)=>Math.abs(a.s-drift-6.7)<Math.abs(b.s-drift-6.7)?a:b);
-  lead.start=time.value;
+ function welcome(x=0,y=0){
+  restX=x;restY=y;
+  restAt=time.value+9+2.6*sin(next*3.7);
+  lead=null;
+  for(const m of motes){
+   if(m.stage!=='eligible'&&m.stage!=='distant')continue;
+   if(!lead||Math.abs(m.s-drift-6.7)<Math.abs(lead.s-drift-6.7))lead=m;
+  }
+  if(!lead)return;
+  lead.start=time.value;lead.targetX=x;lead.targetY=y;
  }
  function locate(s,x,y){
   path.orientation(s,q);
   return center(s,p).add(offset.set(x,y,0).applyQuaternion(q));
  }
- function frame(dt,x,y,reduced){
+ // A released cloud lives independently of the slot that launched it.
+ const clouds=Array.from({length:count},()=>({origin:new V(),end:0}));
+ let cloud=0;
+ function release(m,t){
+  const c=clouds[cloud++%count];
+  m.cloud=c;c.origin.copy(m.point);c.start=t;c.end=t+1.5+1.9*m.strength;
+  c.voice=m.voice;c.power=m.strength;c.seed=m.id;
+ }
+ function scatter(t,reduced){
+  let k=dustCount+count;
+  for(const c of clouds){
+   if(t>=c.end)continue;
+   const age=t-c.start,u=age/(c.end-c.start);
+   for(let j=0;j<grains;j++){
+    const a=j*2.4+c.seed+.6*age,r=(.03+.04*(j%5))*Math.sqrt(age)*(.8+c.power);
+    const lift=reduced?0:age*(.08+.04*sin(j));
+    positions.setXYZ(k,c.origin.x+r*cos(a),c.origin.y+r*sin(a)+lift,c.origin.z-age*(.66+.23*cos(j)));
+    style.setXYZ(k,3+j%5,(.5+.38*c.power)*fade(age/.09)*fade(1-u),c.voice);
+    focus.setX(k++,-1);
+   }
+  }
+  swarm.points.geometry.setDrawRange(0,k);
+ }
+ function frame(dt,x,y,reduced,hand){
   if(!dirty&&!dt)return motes;
   dirty=false;
   const t=time.value+=dt;
@@ -249,6 +315,11 @@ export function createCurrent(canvas){
   camera.position.add(offset.set(.195*px,-.195*py,0).applyQuaternion(view));
   camera.quaternion.copy(view);camera.rotateZ(-px*.025);
   camera.updateMatrixWorld();
+  const fx=hand?.x??(1+x)*width/2,fy=hand?.y??(1+y)*height/2,radius=hand?.r??min(width,height)*.07;
+  lens.value.set(fx,height-fy,radius).multiplyScalar(swarm.scale.value);
+  if(Math.hypot(x-restX,y-restY)>.018){still=0;restX=x;restY=y;}
+  else still+=dt;
+  if(t>=restAt&&still>1.4)welcome(x,y);
   for(let i=0;i<dustCount;i++){
    const [base,angle,r,size]=dust[i],d=(base-distance%26+26)%26,a=angle+.11*sin(.38*wallTime.value+base);
    locate(distance+d,r*cos(a)+.14*sin(wallTime.value*.4+angle),r*sin(a));
@@ -259,33 +330,63 @@ export function createCurrent(canvas){
    const m=motes[i],k=i+dustCount;
    if(m.s-drift<1.1){
     if(m===lead)lead=null;
-    m.id=next++;m.voice=(m.id+2)%4;m.hit=false;m.s+=count*spacing;
+    spawn(m,next++,m.s+count*spacing);
    }
-   const d=m.s-drift,a=1.6+m.id*2.4+.48*sin(m.id*31.3)+.42*sin(t*.46+m.id)+.12*t;
-   const spread=min(1,camera.aspect*1.32),r=(2.02+.89*sin(m.id*9.17+t*.36));
+   const d=m.depth=m.s-drift,a=.84+m.id*2.4+.48*sin(m.id*31.3)+.42*sin(t*.46+m.id)+.12*t;
+   const spread=min(1,camera.aspect*1.32),r=2.02+.89*sin(m.id*9.17+t*.36);
    let u=r*cos(a)*spread,v=r*sin(a);
-   if(m===lead){
-    const age=t-m.start,blend=fade(age/.85);
-    u+=(min(1.7,spread*2.1)*sin((age-2.1)*1.05)-u)*blend;
-    v+=(.38*sin((age-2.1)*1.4)-v)*blend;
+   if(m.index<3){
+    // Three voices curl around a shared axis. Reverse every other phrase.
+    const j=m.index-1,b=m.group*2.4+.21*t,sign=m.group%2?-1:1;
+    u=spread*(1.78*cos(b)+sign*j*.96);
+    v=1.91*sin(b)+.58*(j*j-.5)*cos(b)+.44*j;
    }
    locate(distance+d,u,v);
    if(m===lead){
-    // Cross the unsteered sight line even on a tight bend.
+    // Aim at the resting position captured when the arc began. Never chase.
     const age=t-m.start;
-    const ray=offset.copy(forward).applyQuaternion(view).applyQuaternion(q.invert());
-    center(distance,axis).sub(center(distance+d,origin)).applyQuaternion(q);
-    axis.addScaledVector(ray,-axis.z/ray.z).clampLength(0,.8);
-    p.addScaledVector(axis.applyQuaternion(q),fade(age/1.35));
+    const ray=offset.set(m.targetX,m.targetY,.5).unproject(camera).sub(camera.position).normalize().applyQuaternion(q.invert());
+    axis.copy(camera.position).sub(center(distance+d,origin)).applyQuaternion(q);
+    axis.addScaledVector(ray,-axis.z/ray.z);
+    axis.x+=min(1.7,spread*2.1)*sin((age-2.1)*1.05);
+    axis.y+=.38*sin((age-2.1)*1.4);
+    p.lerp(axis.clampLength(0,3.06).applyQuaternion(q.invert()).add(origin),fade(age/1.35));
    }
-   positions.setXYZ(k,p.x,p.y,p.z);
-   p.project(camera);
-   m.x=(1+p.x)*width*.5;m.y=(1-p.y)*height*.5;m.depth=d;
-   const alpha=fade((d-1.45)/1.5)*fade((12.8-d)/4.8);
-   m.visible=alpha>.34&&p.z<1&&p.z>0&&Math.abs(p.x)<1&&Math.abs(p.y)<1;
-   style.setXYZ(k,min(158,max(50,1080/(d+3.5)))*min(1.2,max(.78,min(width,height)/700)),alpha*(m.hit?.45:1),m.voice);
+   m.point.copy(p);
+   project(m,camera,width,height,distance);
+   if(m.stage==='distant'&&d<=8.7)m.stage='eligible';
+   const active=m.stage==='eligible'&&m.visible;
+   const dx=fx-m.x,dy=fy-m.y,near=active?fade((1.6-Math.hypot(dx,dy)/radius)/.66):0;
+   const pull=1-Math.exp(-dt*8);
+   m.glow+=(near-m.glow)*pull;
+   m.pullX+=((dx-.31*dy)*near*.14-m.pullX)*pull;
+   m.pullY+=((dy+.31*dx)*near*.14-m.pullY)*pull;
+   if(Math.abs(m.pullX)+Math.abs(m.pullY)>.01){
+    // Translate parallel to the image plane at the actual view depth.
+    const units=-p.applyMatrix4(camera.matrixWorldInverse).z*2/(height*camera.projectionMatrix.elements[5]);
+    m.point.add(offset.set(m.pullX*units,-m.pullY*units,0).applyQuaternion(camera.quaternion).clampLength(0,.21));
+    project(m,camera,width,height,distance);
+   }
+   if(m.stage==='dissolving'&&m.cloud){
+    // After release the core should travel with its dust, even on a fast arc.
+    m.point.copy(m.cloud.origin);m.point.z-=.66*m.age;
+    project(m,camera,width,height,distance);
+   }
+   positions.setXYZ(k,m.point.x,m.point.y,m.point.z);
+   if(!m.waiting)m.age+=dt;
+   if(m.stage==='sounding'&&m.age>=.12){
+    release(m,t);m.stage='dissolving';m.age=0;
+   }
+   const fading=m.stage==='dissolving';
+   const bloom=m.stage==='sounding'?fade(m.age/.12):m.cloud?fade(1-m.age/.44):0;
+   const alpha=fade((d-1.45)/1.5)*fade((12.8-d)/4.8)*(fading?fade(1-m.age/.46):1);
+   const size=min(158,max(50,1080/(d+3.5)))*min(1.2,max(.78,min(width,height)/700));
+   const clarity=m.stage==='distant' ? .12+.32*fade((9.4-d)/.7):.77+.23*fade((8.7-d)/2);
+   focus.setX(k,clarity+.32*m.glow+bloom*m.strength);
+   style.setXYZ(k,size*(1+.26*m.glow+bloom*(.18+.29*m.strength)),alpha*(.56+.44*clarity+.29*m.glow+.24*bloom),m.voice);
   }
-  positions.needsUpdate=style.needsUpdate=true;
+  scatter(t,reduced);
+  positions.needsUpdate=style.needsUpdate=focus.needsUpdate=true;
   renderer?.render(scene,camera);
   return motes;
  }

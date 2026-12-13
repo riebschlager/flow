@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
-import {DriftAudio} from '../public/drift/audio.js?rev=drift-101';
-import {createCurrent} from '../public/drift/tunnel.js?rev=drift-103';
+import {DriftAudio} from '../public/drift/audio.js?rev=drift-104';
+import {createCurrent} from '../public/drift/tunnel.js?rev=drift-104';
 const nodes=new Map(),node=id=>{
  if(!nodes.has(id))nodes.set(id,{style:{},classList:{add(){},remove(){},toggle(){}},add(){}});
  return nodes.get(id);
 };
-let frame;
+let frame,clock;
 const notes=[];
-Object.assign(globalThis,{document:{getElementById:node,querySelector:id=>id==='canvas'?null:node(id)},Option:class{},innerWidth:1000,innerHeight:600,devicePixelRatio:2,matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>frame=fn,addEventListener(){}});
-DriftAudio.prototype.start=function(){this.engine.ctx={currentTime:0};this.origin=0;this.setState('playing');};
+Object.assign(globalThis,{document:{getElementById:node,querySelector:id=>id==='canvas'?null:node(id)},Option:class{},innerWidth:1000,innerHeight:600,devicePixelRatio:2,matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>frame=t=>{if(clock)clock.currentTime=t/1000;fn(t)},addEventListener(){}});
+DriftAudio.prototype.start=function(){clock=this.engine.ctx={currentTime:0};this.origin=0;this.setState('playing');};
 DriftAudio.prototype.contact=function(x,color){assert.ok(x>0&&x<1);notes.push(color);};
 await import('../public/drift/main.js');
 const path=createCurrent();path.resize(innerWidth,innerHeight);

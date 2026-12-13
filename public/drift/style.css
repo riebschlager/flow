@@ -24,10 +24,7 @@ button{pointer-events:auto;margin:auto;font-size:1rem;padding:15px 29px;backgrou
 button:hover{background:white}
 a:hover,summary:hover{background:#233148}
 p{color:#d2ddea;margin:16px 0 0;text-shadow:0 1px 5px #000}
-#field{position:absolute;border-radius:50%;transform:translate(-50%,-50%)}
+#field{position:absolute;box-sizing:border-box;border-radius:50%;transform:translate(-50%,-50%)}
 #field{width:14vmin;height:14vmin;border:1px solid #bef4ff77;background:radial-gradient(circle,#dcffff 1px,transparent 2px 45%,#88e9ff18 70%);box-shadow:0 0 26px #70ddff14,inset 0 0 19px #89ddff24}
-#field.hit{animation:resonate 2.7s ease-out}
-@keyframes resonate{from{border-color:#fff4dc;box-shadow:0 0 65px #ffa67777,inset 0 0 42px #ffce9866}}
 @media(max-height:450px){footer{bottom:3%}p{margin-top:5px}section{padding:12px}label+label{margin-top:8px}}
-#field{transition:box-shadow .4s}
 [hidden]{display:none}

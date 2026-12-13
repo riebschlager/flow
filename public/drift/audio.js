@@ -18,7 +18,7 @@ export class DriftAudio{
  get playing(){return this.state==='playing';}
  get active(){return this.playing||this.state==='loading';}
  position(){return this.beats+(this.playing?(this.engine.ctx.currentTime-this.origin)*this.settings.bpm/60:0);}
- chord(){const chords=progressions.weightless;return chords[Math.floor(this.position()/4)%chords.length];}
+ chord(ahead=0){const chords=progressions.weightless;return chords[Math.floor((this.position()+ahead*this.settings.bpm/60)/4)%chords.length];}
  pause(state='paused'){
   this.beats=this.position();this.run?.abort();this.engine.setPlaying(false);this.setState(state);
  }
@@ -48,8 +48,9 @@ export class DriftAudio{
  async contact(x,color,level=.72){
   if(!this.playing)return;
   const {signal}=this.run,voice=soundscapes[this.settings.soundscape].voices[color];
-  const pitch=pitchForPosition(this.chord(),bound((x-.04)/.92,0,1,.5),color);
-  try{await this.engine.note(voice,pitch,null,{signal,levelScale:bound(level,.2,.85,.72)});}
+  const ahead=.008,when=this.engine.ctx.currentTime+ahead;
+  const pitch=pitchForPosition(this.chord(ahead),bound((x-.04)/.92,0,1,.5),color);
+  try{await this.engine.note(voice,pitch,null,{signal,when,levelScale:bound(level,.2,.85,.72)});}
   catch{if(!signal.aborted)this.pause('error');}
  }
 }

@@ -358,4 +358,4 @@ Validation includes legacy snapshots and recorded settings events in `checks/rem
 
 ## Drift
 
-Open [Drift](/drift) from the home page or session menu, choose **Begin listening**, and move the ring through nearby lights as you float through the tunnel. Each core shape plays one of four voices. Leave the ring in the center for occasional notes. Drift requires WebGL 2. Soundscape, tempo and volume are saved locally under `chromaflow-drift-v1`, independently of Flow sessions.
+Open [Drift](/drift) from the home page or session menu, choose **Begin listening**, and move the ring through nearby lights as you float through the tunnel. Each core shape plays one of four voices. Brush a light’s edge for a soft note or sweep through its center for a stronger one. Hold to gather nearby voices, follow a curling trio for a phrase, or rest and let the current bring lights to you. Drift requires WebGL 2. Soundscape, tempo and volume are saved locally under `chromaflow-drift-v1`, independently of Flow sessions.
