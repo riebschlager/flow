@@ -17,9 +17,13 @@ assert.equal(calls,28);assert.equal(peak,2);await audio.loadChaos();assert.equal
 const retry=new AmbientAudio();let fail=true;retry.load=async()=>{if(fail){fail=false;throw Error('offline');}};
 await assert.rejects(retry.loadChaos(),/offline/);await retry.loadChaos();
 // Real note dispatch must record the resolved sample key, allowing exact replay.
-const playing=new AmbientAudio();playing.ctx={currentTime:1};playing.playing=true;playing.droplets={};
+// Chaos can resolve to a filtered pad as well as a dry sample.
+const playing=new AmbientAudio();
+playing.ctx={currentTime:1,sampleRate:48000,createBiquadFilter:()=>({
+ frequency:{setValueAtTime(){},exponentialRampToValueAtTime(){}},Q:{},connect(){},disconnect(){}
+})};playing.playing=true;playing.droplets={};
 playing.load=async key=>{assert(Object.hasOwn(instruments,key));return {zones:[]};};
 let recorded;playing.onSessionEvent=(kind,data)=>{recorded=data.voice;};
-playing.player={envelopes:[],queueWaveTable(){return {when:2,audioBufferSourceNode:{}};}};
+playing.player={envelopes:[],queueWaveTable(){return {when:2,audioBufferSourceNode:{connect(){},disconnect(){}}};}};
 await playing.note('chaos',60);assert(Object.hasOwn(instruments,recorded));
 console.log('PASS: chaos reaches all 28 instruments, fixed voices stay fixed, snapshots preserve chaos, recorded notes resolve to samples, and loading is shared, bounded and retryable.');
