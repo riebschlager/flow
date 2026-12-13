@@ -355,3 +355,7 @@ The Scene water switch, presets, and five surface controls have been removed, al
 Older local preferences, saved sessions, and recorded settings events may still contain water fields. Restoration ignores them and snapshot sanitization drops them; no database or session-format migration is required. Newly saved settings omit them. Replaying an old performance or exporting a new clip from it uses the current ink appearance, without its former water surface; existing exported media and stored cover images are unchanged. Retaining the old publication/source version provides rollback, but resaving a session in this version does not retain its water settings.
 
 Validation includes legacy snapshots and recorded settings events in `checks/removed-water.test.mjs`, app smoke coverage, and the GPU renderer's fallback, quantized uploads, resize, and context recovery checks. Historical renderer timings above are not a new performance guarantee.
+
+## Drift
+
+Open [Drift](/drift) from the home page or session menu, choose **Begin listening**, and move the ring through the peach light. Leave the ring in the center to hear each return. Soundscape, tempo and volume are saved locally under `chromaflow-drift-v1`, independently of Flow sessions.

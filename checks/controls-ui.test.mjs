@@ -515,7 +515,8 @@ assert.match(app,/\$\('bpm'\)\.addEventListener\('input',\(\)=>\{const value=Num
  assert.equal(panel.hidden,true);assert.equal(button.getAttribute('aria-expanded'),'false');assert.equal(button.getAttribute('aria-haspopup'),'menu');assert.equal(button.getAttribute('aria-controls'),'sessionMenu');
  button.click();assert.equal(panel.hidden,false);assert.equal(button.getAttribute('aria-expanded'),'true');assert.equal(doc.activeElement,$('allSessions'),'opening focuses the first item');
  key(doc.activeElement,'ArrowDown');assert.equal(doc.activeElement,$('backupSession'));
- key(doc.activeElement,'ArrowUp');key(doc.activeElement,'ArrowUp');assert.equal(doc.activeElement,$('newSession'),'arrows wrap');
+ key(doc.activeElement,'ArrowDown');assert.equal(doc.activeElement,$('driftLink'));assert.equal($('driftLink').getAttribute('href'),'/drift');
+ key(doc.activeElement,'ArrowUp');key(doc.activeElement,'ArrowUp');key(doc.activeElement,'ArrowUp');assert.equal(doc.activeElement,$('newSession'),'arrows wrap');
  key(doc.activeElement,'Home');assert.equal(doc.activeElement,$('allSessions'));key(doc.activeElement,'End');assert.equal(doc.activeElement,$('newSession'));
  key(doc.activeElement,'Escape');assert.equal(panel.hidden,true,'Escape closes');assert.equal(doc.activeElement,button,'and returns focus to the trigger');
  let made=0;$('newSession').addEventListener('click',()=>{made++;assert.equal(panel.hidden,false,'the item acts before the menu closes');});

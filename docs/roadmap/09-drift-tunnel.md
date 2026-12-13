@@ -1,6 +1,6 @@
 # Drift — liquid tunnel
 
-**Implementation brief · Flow workstream 09 · Proposed public route `/drift`**
+**Implementation brief · Flow workstream 09 · Public prototype `/drift`**
 
 Build a small, independently loadable instrument within Flow. A gentle current carries the listener through a luminous liquid tunnel. They play by moving a field through passing lights. A still hand should hear an occasional melody. A curious hand should be able to find one on purpose.
 
@@ -31,13 +31,22 @@ Complete the stages in order. At each checkpoint, record what was run, what was 
 
 ### 1 · Establish the route and prove one note
 
-- Follow [the root handler](../../app/route.ts) for `app/drift/route.ts` and a dedicated HTML shell. Keep styles and modules under `public/drift/` with absolute asset paths. Reuse Flow typography and controls where practical. Inspect `app/instrument.html` for local WebAudioFont script order.
-- Start with one moving light and a stationary field. Build a small audio adapter around [music.js](../../public/music.js). Use [playDrop and chordAt](../../public/app.js) as references. Importing the entire workspace would also initialize unrelated UI and simulation state.
-- On explicit activation initialize one AmbientAudio instance, resume its context, load the four selected voices and call setPlaying(true) when ready. Show loading and retry states. Start the musical clock when playable. Suppress collisions during loading and discard stale asynchronous work on pause or preset change.
-- Start with Stillwater, the Weightless progression, 64 BPM, four beats per chord and Flow’s default master level. Use the exported soundscape voices, reverb and delay with Flow’s existing unit conversions. Keep settings under a separate versioned Drift key.
-- Use audio context time for chord selection. Accumulate beats up to each tempo edit before changing the rate. At contact, resolve the current chord and call pitchForPosition with clamped horizontal position, color index and Flow’s usual octave range. Call AmbientAudio.note with the resolved voice, pitch and bounded levelScale. Let Flow handle envelopes and tails.
+- [x] Follow [the root handler](../../app/route.ts) for `app/drift/route.ts` and a dedicated HTML shell. Keep styles and modules under `public/drift/` with absolute asset paths. Reuse Flow typography and controls where practical. Inspect `app/instrument.html` for local WebAudioFont script order.
+- [x] Start with one moving light and a stationary field. Build a small audio adapter around [music.js](../../public/music.js). Use [playDrop and chordAt](../../public/app.js) as references. Importing the entire workspace would also initialize unrelated UI and simulation state.
+- [x] On explicit activation initialize one AmbientAudio instance, resume its context, load the four selected voices and call setPlaying(true) when ready. Show loading and retry states. Start the musical clock when playable. Suppress collisions during loading and discard stale asynchronous work on pause or preset change.
+- [x] Start with Stillwater, the Weightless progression, 64 BPM, four beats per chord and Flow’s default master level. Use the exported soundscape voices, reverb and delay with Flow’s existing unit conversions. Keep settings under a separate versioned Drift key.
+- [x] Use audio context time for chord selection. Accumulate beats up to each tempo edit before changing the rate. At contact, resolve the current chord and call pitchForPosition with clamped horizontal position, color index and Flow’s usual octave range. Call AmbientAudio.note with the resolved voice, pitch and bounded levelScale. Let Flow handle envelopes and tails.
 
 **Checkpoint** — Direct-load and refresh the route. Verify silence before activation, one note on contact and the expected new chord after 3.75 seconds at the starting tempo. Verify the main instrument still opens and plays independently.
+
+
+#### Phase 1 checkpoint · 2026-12-13
+
+- The home actions and session menu link to the standalone shell. A root base URL keeps Flow’s relative sample requests local. No solver, workspace scripts or new dependencies. The stationary center field follows pointer or touch input and resets to center on first play so moving to the button cannot strand it. One peach light plays voice zero once per entry. The prompt describes contact only until gathering exists.
+- Soundscape, tempo and volume use `chromaflow-drift-v1`. Preset changes currently pause for loading. Cached samples stay on one engine. Stale loads cannot start playback. Phase 5 will keep the previous set playable on failure.
+- Ran `node checks/drift-audio.test.mjs` and `node checks/drift-main.test.mjs`. Passed the Dmaj7 → A boundary at 3.75 s, tempo continuity, pause, replacement, retry and contact checks. Ran `for test_file in checks/*.test.mjs; do node "$test_file" || exit 1; done` and individual reruns. All 59 scripts passed across runs. Bloom's distinct-tone assertion also failed intermittently on the untouched base. The bindings check required local socket access. `npx tsc --noEmit` and the Sites production build passed.
+- Playwright Chromium against the built Worker (1100×720 and 390×844 Drift, 1280×820 Flow). Direct entry and reload worked. No context before activation. One sample onset on resting contact around 2 s, a second on pointer contact around 4.8 s, nonzero master output, successful blocked-sample retry. Drift retained 65 BPM on reload with all non-Drift storage unchanged. Return and session links worked. Flow painted and produced audio without requesting Drift assets. Physical speakers, subjective balance and real phone input remain unverified.
+- Phase 2 replaces the static canvas wash and sine path with a locally pinned Three.js scene, shared centerline, continuous tube and camera, dust and 8–14 tracked lights. Keep the field in CSS pixels and the adapter independent of rendering. Check two recycling cycles and grayscale readability before adding expressive gestures.
 
 ### 2 · Make the current convincing
 
