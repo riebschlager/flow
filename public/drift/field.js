@@ -41,7 +41,7 @@ export function createField(play){
    const x=m.x-field.x,y=m.y-field.y,old=previous&&m.sample?.id===m.id?m.sample:null;
    const hit=crossing(old?.x??x,old?.y??y,x,y,old?previous.r:field.r,field.r,dt,m.depth);
    m.sample={x,y,id:m.id};
-   if(hit)hits.push({...hit,m,x:m.x/field.width,voice:m.voice,at:now});
+   if(hit)hits.push({...hit,m,x:m.x/field.width,voice:m.voice,at:now,id:m.id,rare:m.rare,cost:m.rare?3:1,s:m.wallS,angle:m.angle});
   }
   previous=field;
   while(pending.length&&now-pending[0].at>lifetime)discard();
@@ -49,7 +49,8 @@ export function createField(play){
    const m=hit.m;
    m.age=0;
    // Latch before dispatch. Four slots including the immediate onset.
-   if(recent.length+pending.length<8&&pending.length<4&&Math.max(0,last+spacing-now)+pending.length*spacing<=lifetime){
+   const reserved=pending.reduce((sum,h)=>sum+h.cost,0)+hit.cost;
+   if(recent.length+reserved<=8&&reserved<=4&&Math.max(0,last+spacing-now)+pending.length*spacing<=lifetime){
     m.stage='sounding';m.waiting=true;m.strength=hit.strength;pending.push(hit);
    }else{
     m.stage='dissolving';m.strength=0;
@@ -57,11 +58,14 @@ export function createField(play){
   }
   // Never catch up after a stall. Even at 30 Hz five starts span >=264 ms.
   if(pending.length&&now-last>=spacing-1e-9){
+   // Chord tones start together. Never split a voicing across a harmony boundary.
+   if(recent.filter(at=>now-at<lifetime).length+pending[0].cost>4)return;
    const hit=pending.shift();
    hit.m.waiting=false;
    const neighbors=recent.filter(at=>now-at<.45).length;
-   recent.push(now);last=now;
-   play(hit.x,hit.voice,.2+(hit.level-.2)/Math.sqrt(1+.62*neighbors));
+   for(let j=0;j<hit.cost;j++)recent.push(now);
+   last=now;
+   play(hit.x,hit.voice,.2+(hit.level-.2)/Math.sqrt(1+.62*neighbors),hit);
   }
  }
  function position(x,y,width,height,held,dt){

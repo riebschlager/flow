@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {DriftAudio} from '../public/drift/audio.js?rev=drift-104';
-import {createCurrent} from '../public/drift/tunnel.js?rev=drift-104';
+import {DriftAudio} from '../public/drift/audio.js?rev=drift-105';
+import {createCurrent} from '../public/drift/tunnel.js?rev=drift-105';
 const nodes=new Map(),node=id=>{
  if(!nodes.has(id))nodes.set(id,{style:{},classList:{add(){},remove(){},toggle(){}},add(){}});
  return nodes.get(id);

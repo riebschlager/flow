@@ -1,4 +1,4 @@
-import {AmbientAudio,progressions,soundscapes,pitchForPosition} from '../music.js?rev=chaos-86';
+import {AmbientAudio,progressions,soundscapes,parseChord,pitchForPosition} from '../music.js?rev=chaos-86';
 import {DEFAULT_MASTER_VOLUME} from '../output.js?rev=levels-38';
 
 export const settingsKey='chromaflow-drift-v1';
@@ -9,8 +9,16 @@ export function normalizeSettings(value){
  return {soundscape:typeof key==='string'&&Object.hasOwn(names,key)?key:'stillwater',bpm:bound(value?.bpm,40,120,64),volume:bound(value?.volume,0,100,DEFAULT_MASTER_VOLUME)};
 }
 
+// Open the third above the fifth or seventh, keeping the root in the middle register.
+export function voicing(chord){
+ const tones=parseChord(chord);
+ return [tones[0],tones.at(-1),tones[1]+12];
+}
+
 export class DriftAudio{
  constructor(settings,onChange,engine=new AmbientAudio()){
+  // Opt into WebAudioFont visual curves. Read them from the matching returned envelope.
+  engine.onVisualNote??=()=>{};
   this.engine=engine;this.settings=normalizeSettings(settings);this.onChange=onChange;
   this.state='idle';this.beats=0;
  }
@@ -45,12 +53,27 @@ export class DriftAudio{
    audio.setPlaying(true);this.origin=audio.ctx.currentTime;this.setState('playing');
   }catch{if(!run.signal.aborted)this.pause('error');}
  }
- async contact(x,color,level=.72){
+ async contact(x,color,level=.72,hit,emit){
   if(!this.playing)return;
   const {signal}=this.run,voice=soundscapes[this.settings.soundscape].voices[color];
   const ahead=.008,when=this.engine.ctx.currentTime+ahead;
-  const pitch=pitchForPosition(this.chord(ahead),bound((x-.04)/.92,0,1,.5),color);
-  try{await this.engine.note(voice,pitch,null,{signal,when,levelScale:bound(level,.2,.85,.72)});}
+  const chord=this.chord(ahead),gain=bound(level,.2,.85,.72);
+  try{
+   let envelope;
+   if(hit?.rare){
+    const pitches=voicing(chord);
+    const noteEnvelope=[{duration:0,volume:0},{duration:.48,volume:1},{duration:2.25,volume:.64},{duration:1.85,volume:0}];
+    // The engine floors levelScale at .1. Carry the rest of a graze in velocity.
+    const share=gain/pitches.length,levelScale=Math.max(.1,share);
+    const expression={velocity:share/levelScale};
+    const voices=await Promise.all(pitches.map(pitch=>this.engine.note(voice,pitch,expression,{signal,when,noteEnvelope,levelScale})));
+    envelope=voices.find(v=>v?.visualCurve);
+   }else{
+    const pitch=pitchForPosition(chord,bound((x-.04)/.92,0,1,.5),color);
+    envelope=await this.engine.note(voice,pitch,null,{signal,when,levelScale:gain});
+   }
+   if(envelope?.visualCurve&&!signal.aborted)emit?.({at:envelope.when,curve:envelope.visualCurve});
+  }
   catch{if(!signal.aborted)this.pause('error');}
  }
 }

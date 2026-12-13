@@ -1,15 +1,15 @@
-import {createField} from './field.js?rev=drift-104';
-import {createCurrent} from './tunnel.js?rev=drift-104';
-import {DriftAudio,names,settingsKey} from './audio.js?rev=drift-104';
+import {createField} from './field.js?rev=drift-105';
+import {createCurrent} from './tunnel.js?rev=drift-105';
+import {DriftAudio,names,settingsKey} from './audio.js?rev=drift-105';
 
 const $=id=>document.getElementById(id),main=document.querySelector('main'),field=$('field');
 const hint=document.querySelector('p'),motion=matchMedia('(prefers-reduced-motion: reduce)');
 let saved;
 try{saved=JSON.parse(localStorage.getItem(settingsKey));}catch{}
 let held=null;
-const gesture=createField((x,voice,level)=>{
+const gesture=createField((x,voice,level,hit)=>{
  field.animate?.([{borderColor:'#fff4dcaa',boxShadow:'0 0 44px #ffa67744,inset 0 0 34px #ffce9844'},{}],{duration:1200,easing:'ease-out'});
- audio.contact(x,voice,level);
+ audio.contact(x,voice,level,hit,note=>current.remember(hit,note,audio.engine));
 });
 const audio=new DriftAudio(saved,state=>{
  $('listen').textContent={loading:'Loading sounds · Cancel',playing:'Pause',paused:'Resume',error:'Retry'}[state];
@@ -53,7 +53,7 @@ function frame(now){
  const dt=last?Math.min(.1,(now-last)/1000):0;last=now;
  const hand=gesture.position(x,y,bounds.width,bounds.height,held!==null,dt);
  field.style.width=field.style.height=2*hand.r+'px';
- const motes=current.frame(started&&!audio.playing?0:dt,2*x-1,2*y-1,motion.matches,hand);
+ const motes=current.frame(started&&!audio.playing?0:dt,2*x-1,2*y-1,motion.matches,hand,audio.playing?audio.chord():null,audio.engine.ctx?.currentTime);
  if(audio.playing)gesture.update(motes,hand,dt,audio.engine.ctx.currentTime);
  requestAnimationFrame(frame);
 }
