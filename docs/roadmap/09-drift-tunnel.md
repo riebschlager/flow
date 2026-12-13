@@ -23,7 +23,7 @@ A little farther on, three lights round the bend in a loose spiral. Follow them 
 - Midnight blue, petrol and violet carry the shadows. Reserve peach, gold, cyan and a soft lilac for the four voices. Pair each hue with a distinct core or halo shape so color alone never carries playability.
 - Use Three.js for the camera and individually tracked motes, with custom GLSL for the tunnel. Reuse Flow’s samples, harmony and effects. Keep the 2D fluid solver out of this route.
 - Provide a normal, visible **Drift** link from Flow’s main navigation or existing menu and a **Back to Flow** link. Direct visits and refreshes must work for anonymous visitors. No secret gesture, query flag or sign-in.
-- Keep one compact settings panel. Offer Soundscape, Tempo, Mote density, Travel speed and Volume. Leave custom voice editing, importing Flow preferences, recording, sharing, scores and progression systems outside this prototype.
+- Keep one compact settings panel for soundscape, tempo, density, travel, volume and motion. Phase 6 adds playable harmony and effects alongside the scene. Leave custom voice editing, importing Flow preferences, recording, sharing, scores and game progression outside this prototype.
 
 ## Build in playable increments
 
@@ -142,6 +142,46 @@ For depth, make distant contacts softer and more diffuse. Check whether the engi
 - [x] **Browser.** Playwright Chromium 156 (ANGLE Metal, Apple M1 Pro) against the built Worker. Tested direct entry, refresh, six back-and-forth navigations, silence before activation, keyboard-only start, play and gather, and all nine soundscapes swapped while playing (each preset's reverb and delay applied, state never left *playing*). Rapid five-way switching kept the last choice. With samples blocked, Breathing room failed while Stillwater kept playing its own voices, then retried successfully. A first-start failure and retry, a tempo edit with no beat jump, 0.5× and 1.5× density, 1.5× travel and combined extremes all behaved. Thirty seconds of mouse sweeps and holds never revealed the controls. Edge dwell did, and they receded again. The hidden-page path suspended the context with no frames and resumed with no catch-up. A manual pause stayed paused. Emulated reduced motion held the camera exactly still, and the explicit Off override moved it again. A forced WebGL context loss restored with two draws. At 390 × 844, DPR 3 emulated touch, the field went from 54.6 to 117 px and back and stayed where it was released. The handle revealed without a note, and an outside tap only closed the panel. Landscape 844 × 390 scrolled the panel. Flow requested no Drift assets, and Drift wrote only its own key.
 - [x] **Performance and stability.** Chrome 156 headless on Apple M1 Pro Metal (ANGLE), built Worker, 1280 × 800, render scale 1. Ran 667.8 s of continuous travel and scripted mouse play in ten phases of about 65 s: resting play, sweeps and gathering, 1.5× density, 1.5× density with 1.5× travel, Submerged cinema long release, five soundscape swaps, repeated edits of tempo, density, travel and volume, six pause/resume cycles, reduced motion, and 0.5× density with 0.5× travel. Every phase ran at 59.85–60.00 fps, with a 16.7 ms median and a 16.7–16.8 ms p95 frame interval. JS frame cost, including draw submission, was 0.6–0.9 ms median and 1.6 ms or less at p95, against Phase 4's 1.0 ms p95. The small increase is the added pool slots and input work, with ample headroom. Two isolated long frames appeared, 50 ms during long release and 117 ms during pause/resume. Neither was sustained. Two draw calls, two geometries, two programs, one texture and one AudioContext held throughout. Up to six sampled active envelopes and six live wall impressions, with 5–16 visible lights by density. The JS heap read 22.0 MB in a 9-minute run and 23.4 MB in this one, flat within each run. The governor never lowered the scale on this machine. An earlier 545 s run matched these figures. A recorded 30.5 s Stillwater session measured −23.5 LUFS integrated with a −10.2 dBFS sample peak.
 - Unverified: physical phones and tablets, real iOS Safari audio interruption and autoplay policy, headphone and speaker balance, Voice Control and screen readers, and multi-hour sessions. Phone frame rate was measured only in desktop emulation (60 fps on the M1 Pro), which says nothing about phone GPUs. The adaptive render scale exists for that case but has not been exercised on a slow device.
+
+### 6 · Perform the harmony and shape the space
+
+Hold Dmaj7 with one hand and sweep through three lights with the other. Let the last note ring, move to Bm7 and pull a few echoes out of the phrase. Release the gesture and hear the room settle back to its original size. The whole passage should be playable without opening Settings.
+
+#### 6.1 · Play four chords
+
+- [ ] Reveal a low, translucent ribbon above Pause with the progression name, four equally sized chord targets and **Auto advance**. Underline the sounding position and show time remaining with a fine line. Distinguish a queued choice with an outline. Keep the ribbon independently pinnable and let it recede with Phase 5's controls otherwise.
+- [ ] Start with Weightless (Dmaj7, A, Bm7, Gmaj7), four beats per chord, Auto advance on and **Free** timing. Preserve quiet automatic travel. Automatic changes retune future contacts. An explicit press sounds a soft chord even in an empty stretch. Keep silence before activation.
+- [ ] Tap a slot or press `1`–`4` to sound it and give it a fresh four beats. Repeating the same slot articulates it again. Ignore OS key repeat. Slide across slots to play each on entry. Holding sustains the voicing and blocks advancement. On release let the notes decay and finish the remaining beats. If the boundary passed while held, advance on the next beat. With Auto advance off, keep the selected harmony until another choice.
+- [ ] In **Free**, respond immediately. In **Quantized**, show the choice immediately and sound it on the next beat. The last choice before that beat wins, including a short tap released before onset. A manual choice wins over an automatic change at the same instant. Use one audio clock for the ribbon, motes, rare chords, chamber and Undercurrent. Preserve beat position across tempo edits.
+- [ ] Choose a suitable voice per soundscape. Stagger onsets gently, keep common tones close and tuck a quieter bass root an octave below. Touch higher for a lighter, more open voicing or lower for a fuller one. Vertical slides ease between registers without retriggering every pixel. Offer keyboard register changes and a natural center default.
+
+**Checkpoint** — Play a complete phrase with keys and mouse, then with the ribbon alone. Verify a free press, a queued tap, a held boundary and a repeated slot by ear and against scheduled onsets. A mote just before the change and another just after must belong to the correct harmonies.
+
+#### 6.2 · Choose a progression and add Undercurrent
+
+- [ ] Open a browser above the ribbon. Show each Flow preset with its four chord symbols. Choosing one during play cues its first chord using the selected timing. Allow semitone transposition of the whole sequence with a reset to the original key.
+- [ ] Offer exactly four custom slots. Support a root and quality picker plus direct symbol entry using Flow's `parseChord`. Identify invalid slots inline and keep the last playable sequence until all four are valid and applied. Repeated chords are valid. Defer variable lengths and per-slot durations.
+- [ ] Add **Undercurrent**, an optional sustained layer with its own level starting at zero. Match a complementary voice to each soundscape, crossfade moving tones and retain common tones through changes. Let it carry harmony through rests. Fade it out cleanly at zero and release its resources. Check long holds beyond a sample's natural duration.
+- [ ] Let the distant chamber suggest the upcoming harmony. Stretch the current chamber while held and ease toward a redirected choice. Let Undercurrent gently illuminate deeper wall layers. Preserve the four mote colors and keep reduced motion still.
+
+#### 6.3 · Play harmony inside the tunnel
+
+- [ ] Hold `H` and move the pointer, or hold a second touch on the open scene while the first plays. Reveal four faint sectors around the center, slots 1–4 clockwise from the top. Enter a sector to press its chord. Return to the center to release. Require deliberate travel across boundaries to prevent chatter. Lift the second finger or release `H` to dismiss. Keep the first touch's gather intact.
+- [ ] Give each pointer one role from press to release. A second touch starting on the **Effects** handle performs effects instead of opening harmony. Crossing the handle mid-gesture never switches roles. Suppress accidental mote sweeps when handing back control. Teach both gestures on reveal and keep equivalent visible and keyboard controls available.
+
+#### 6.4 · Shape delay and reverb
+
+- [ ] Reveal and independently pin a small XY pad. Right adds delay, up adds reverb. Drag on the pad to set the mix. Show the position, echo spacing and haze. Double-tap or use **Reset** to restore the current soundscape's mix. Expand for labeled wet levels, tempo-synced delay divisions including dotted values, and bounded feedback.
+- [ ] For a temporary swell, drag from the Effects handle into the scene or hold `E` and drag. Measure movement relative to the starting mix. Keep the first touch playable. Smoothly return to the saved mix on release or cancellation. Keep the handle available while effects are pinned.
+- [ ] Reuse Flow's audio graph and timing helpers. Match wall reflections to delay time, their persistence to feedback and the spread of light to reverb. Keep tails smooth across edits. A successful soundscape swap adopts its own mix. A failed swap preserves the current sound and controls.
+
+#### 6.5 · Check the whole performance
+
+- [ ] Save committed choices and pin states under Drift's existing versioned key. Migrate older saves with the defaults above. Never restore held inputs, pending strikes or temporary effects. Clear them on cancellation, focus loss, pause, backgrounding and teardown.
+- [ ] Test clock boundaries, transposition, invalid edits, touch ownership and effect return deterministically. Bound simultaneous voices and feedback under rapid chords, dense gathers, rare motes and maximum Undercurrent. Prioritize deliberate presses over excess mote starts. Measure output peaks, frame times and resource counts against Phase 5.
+- [ ] Play on desktop, portrait and short landscape screens. Check keyboard-only play, visible focus, readable chord states, physical multitouch, reduced motion and access to Pause. Listen on headphones and phone speakers. Recheck anonymous entry, reload, audio interruption and isolation from Flow.
+
+**Checkpoint** — Perform the opening passage, then unpin both surfaces, silence Undercurrent and return to hands-off travel. Confirm the interface recedes, no held notes or effects remain stuck and ordinary one-finger gathering still feels like Phase 5.
 
 ## Release evidence
 
