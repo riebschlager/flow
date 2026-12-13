@@ -1,0 +1,98 @@
+# Drift — liquid tunnel
+
+**Implementation brief · Flow workstream 09 · Proposed public route `/drift`**
+
+Build a small, independently loadable instrument within Flow. A gentle current carries the listener through a luminous liquid tunnel. They play by moving a field through passing lights. A still hand should hear an occasional melody. A curious hand should be able to find one on purpose.
+
+This brief stands alone. Leave [the retired performer](02-drift.md) closed. Do not restore its settings, idle logic or harmony engine.
+
+## What the first minute should feel like
+
+Open on a bend in a dark, translucent tunnel. The far glow slips behind a fold. Specks of dust passing near the camera reveal how large the space is. The journey is already underway, silently. One small **Begin listening** control and the line “Move through the lights. Hold to gather.” are enough.
+
+After activation, a bright mote curls toward the resting field within a few seconds. Its halo grows, a soft note rises, and a ring of reflected light travels along the wall. The core unravels into drifting dust. The ring dims with the tail of the note. Let the next few lights pass untouched. Nothing calls attention to them leaving.
+
+A little farther on, three lights round the bend in a loose spiral. Follow them to hear a phrase. Hold still and widen the field to gather several voices instead. As the chord changes, the tunnel opens into a broader chamber. Give the listener room to hear the last sound fade.
+
+**Creative test** — After a minute, can someone deliberately play a softer note, recognize a playable light at a distance, and enjoy letting the current take over? If any answer is no, tune the first minute before adding variety.
+
+## Decisions to preserve
+
+- Travel is automatic, perceptible and gentle, with slow variations. The pointer gives a little parallax and banking. It cannot steer off course.
+- The walls look liquid first. Use ethereal ribbons in the reflections and occasional cellular detail at the edges. Keep the center quiet. Avoid visible polygon seams, hard concentric rings, star streaks, cockpit graphics and flashing beats.
+- Midnight blue, petrol and violet carry the shadows. Reserve peach, gold, cyan and a soft lilac for the four voices. Pair each hue with a distinct core or halo shape so color alone never carries playability.
+- Use Three.js for the camera and individually tracked motes, with custom GLSL for the tunnel. Reuse Flow’s samples, harmony and effects. Keep the 2D fluid solver out of this route.
+- Provide a normal, visible **Drift** link from Flow’s main navigation or existing menu and a **Back to Flow** link. Direct visits and refreshes must work for anonymous visitors. No secret gesture, query flag or sign-in.
+- Keep one compact settings panel. Offer Soundscape, Tempo, Mote density, Travel speed and Volume. Leave custom voice editing, importing Flow preferences, recording, sharing, scores and progression systems outside this prototype.
+
+## Build in playable increments
+
+Complete the stages in order. At each checkpoint, record what was run, what was observed and any remaining uncertainty. All numeric values below are starting points for tuning unless labeled as acceptance targets.
+
+### 1 · Establish the route and prove one note
+
+- Follow [the root handler](../../app/route.ts) for `app/drift/route.ts` and a dedicated HTML shell. Keep styles and modules under `public/drift/` with absolute asset paths. Reuse Flow typography and controls where practical. Inspect `app/instrument.html` for local WebAudioFont script order.
+- Start with one moving light and a stationary field. Build a small audio adapter around [music.js](../../public/music.js). Use [playDrop and chordAt](../../public/app.js) as references. Importing the entire workspace would also initialize unrelated UI and simulation state.
+- On explicit activation initialize one AmbientAudio instance, resume its context, load the four selected voices and call setPlaying(true) when ready. Show loading and retry states. Start the musical clock when playable. Suppress collisions during loading and discard stale asynchronous work on pause or preset change.
+- Start with Stillwater, the Weightless progression, 64 BPM, four beats per chord and Flow’s default master level. Use the exported soundscape voices, reverb and delay with Flow’s existing unit conversions. Keep settings under a separate versioned Drift key.
+- Use audio context time for chord selection. Accumulate beats up to each tempo edit before changing the rate. At contact, resolve the current chord and call pitchForPosition with clamped horizontal position, color index and Flow’s usual octave range. Call AmbientAudio.note with the resolved voice, pitch and bounded levelScale. Let Flow handle envelopes and tails.
+
+**Checkpoint** — Direct-load and refresh the route. Verify silence before activation, one note on contact and the expected new chord after 3.75 seconds at the starting tempo. Verify the main instrument still opens and plays independently.
+
+### 2 · Make the current convincing
+
+- Pin Three.js locally and expose it through a route-only build entry or a locally served ESM bundle consistent with the HTML shell. Verify the production browser resolves every import. The main route should fetch no Drift assets.
+- Define one smooth centerline sampled by distance traveled. Derive both camera and tunnel rings from it. Transport the ring orientation smoothly along bends to avoid sudden flips. Recycle distant segments in fog. Keep noise coordinates continuous across the recycle boundary.
+- Render the inside of an open tube. Displace its radius with two slow, differently scaled noise fields, keeping a clear camera corridor. In the fragment shader layer grazing highlights, distorted translucent bands and depth fog. Fake refraction by offsetting samples of the procedural color field. Fade detail with distance. Start with additive halos and reserve a low-resolution bloom pass for highlights if needed.
+- Ease the camera toward a point ahead. Limit lateral offset to 4% of tunnel radius and bank to 1.5 degrees. Smooth over roughly half a second. Keep field movement immediate. Moving the pointer must never pull the target away faster than the hand can follow.
+- Populate the volume with hundreds of dim GPU points and initially 8–14 brighter playable motes in view. Give playable motes stable IDs, depth, voice index, a luminous core, halo and short wisp. Advance along curling currents inside the tunnel bounds. Fade motes before they clip the camera.
+
+**Checkpoint** — Watch two complete geometry recycling cycles. Check for seams, jumps, exposed tube ends and camera roll. In a grayscale still, playable cores should stand out from dust and reflections.
+
+### 3 · Give the field musical expression
+
+Project playable centers through the final camera each frame. Measure distance in CSS pixels relative to the canvas, independent of device pixel ratio. Exclude objects behind the camera, hidden around a bend or outside the near playable stretch. Signal eligibility by bringing the core into focus. Distort the surrounding wall near the field while keeping visible cores aligned with hit testing.
+
+| Moment | Response |
+| --- | --- |
+| Approach | Within 1.6 field radii, bloom the halo and bend the trajectory gently inward. Let the visual swell lead the sound. |
+| Graze | Crossing the outer field begins a quiet note. A near miss outside it stays silent. |
+| Direct pass | A closer passage produces a stronger attack, brighter core and a longer dust trail. |
+| Sweep | A curved group of three or four can produce a rising or falling phrase. Resolve every note against the chord at its own onset. |
+| Hold | Expand from 7% to 15% of the shorter viewport dimension over 800 ms. Ease back on release. Keep the field centered on the hand. |
+| Rest | Keep the field active. Bias occasional trajectories through it, initially every 6–12 seconds. Only actual contact makes sound. |
+
+**Solve the edge problem.** Every direct pass crosses the quiet edge first. Track relative motion of both field and mote between frames. Test the swept segment against the radius and estimate closest approach over the next 50 ms. Use the deeper of observed and predicted penetration for levelScale, starting around 0.2 at a graze and 0.85 at center. Trigger immediately on real entry. Never play on prediction alone. A newly expanded field can capture a stationary mote.
+
+Use a one-way lifecycle of distant → eligible → sounding → dissolving → recycled. Latch the ID before awaiting audio. Recycle with a fresh ID. Maintain a small bounded queue for simultaneous contacts, spacing a cluster by about 70 ms. Limit to four new onsets in 250 ms. Fade excess contacts softly and avoid delayed bursts. Test the loudest combination with long-release voices.
+
+For depth, make distant contacts softer and more diffuse. Check whether the engine supports per-note wet sends before attempting them. If sends are shared, leave the preset mix intact and express distance through level, halo softness and the existing tail. Never change the whole mix for one mote.
+
+**Checkpoint** — With a fixed seed, reproduce a stationary capture, graze, direct pass, rapid crossing, hold and release. Confirm distinct dynamics and one onset per ordinary mote at 30 and 60 fps. A fast sweep must work even when neither frame endpoint overlaps the target.
+
+### 4 · Let the world remember the music
+
+- Feed a bounded list of contact positions, times, hues and strengths into the wall shader. Expand a soft ring from the nearest wall point in tunnel coordinates so it stays behind as the listener moves. Mirror the note envelope in the dust and let echoes produce faint secondary light.
+- Ease wall width and reflected color across chord changes. Over several minutes vary chamber width, current speed and darkness independently. Keep the four voice colors stable. Preserve quiet stretches between clusters.
+- Once ordinary contacts feel right, introduce a rare jellyfish-like mote. Its wider, slow pulse signals a sustained voicing of the current chord. Share the onset budget, divide the level across tones and let it pass silently if untouched. Keep it rare enough to be a discovery.
+
+**Checkpoint** — Watch and listen for five minutes. Confirm that the pulse stays attached to the wall, phrases remain playable through bends and no chord change produces a flash or abrupt camera movement.
+
+### 5 · Finish controls, comfort and resilience
+
+- Keep pause/resume, settings and a way back reachable when controls fade. Preserve keyboard focus and visible focus rings. Use arrow keys to move the field, hold Shift to gather and Space to toggle transport outside focused controls. Support a single touch with pointer capture. On release, leave the field at its last position. Cancel gathering on pointer cancellation, blur or panel open. Ignore input over controls.
+- Start density and speed at 1×, allow 0.5–1.5×, and smooth edits. Changing speed must leave tempo unchanged. Preload replacement voices before swapping soundscapes. Keep the previous playable set on failure.
+- Honor reduced motion by removing bank and parallax, holding the camera nearly still and floating motes across the view. Provide a persistent motion toggle. Pause rendering and transport when hidden, clear queued contacts and resume without a time jump or catch-up notes.
+- Target 60 fps on a typical laptop and 30 fps on a midrange phone. Cap pixel ratio, pool sprites and trails, and reduce bloom, wall resolution and dust first. Keep hit testing independent of render scale. Handle resize, rotation, WebGL context loss and teardown. If WebGL is unavailable, offer a clear explanation and working return link.
+
+**Checkpoint** — Navigate in and out repeatedly. Verify a single animation loop and audio engine, stable resource counts and no lingering sound after exit. Confirm settings do not affect Flow’s saved workspace.
+
+## Release evidence
+
+- [ ] Add deterministic tests under `checks/` for projection, swept contact, one-shot IDs, hold expansion, queue limits, tempo continuity, pause and preset races. Include the exact commands and results in the handoff.
+- [ ] Run the production build. Test direct anonymous entry, refresh and both navigation links in the built app. Smoke-test Flow’s existing painting, audio and saved settings.
+- [ ] Capture desktop and portrait views of a bend, a contact and the expanded field. Listen on headphones and phone speakers. Check soft grazes against central passes, a dense cluster, silence before activation and a failed sample retry.
+- [ ] Record device, browser, viewport, frame times and resource counts during a five-minute run. Test touch, keyboard, reduced motion, background return and graphics fallback. State any untested conditions explicitly.
+- [ ] Follow [Flow’s source and publication workflow](../../AGENTS.md). Verify the same commit on Sites and GitHub, successful deployment and the live public route. Report the URL, commit, test evidence and remaining limitations.
+
+If time is tight, finish the ordinary mote interaction and reliable audio first. Defer the rare chord mote and extra bloom before compromising the feel of a single contact.

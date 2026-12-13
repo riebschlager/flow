@@ -34,6 +34,7 @@ If the answer is neither, do not build it. In particular, do not add more instru
 | 06 | [Fluid feedback](06-fluid-feedback.md) | The fluid shapes the music: density-driven arpeggio dynamics, collision shimmer | M |
 | 07 | [Multi-touch](07-multitouch.md) | Each finger its own voice; pinch to Gather | M |
 | 08 | [GPU renderer](08-gpu-renderer.md) | WebGL display path: bloom, refraction, thin-film shimmer; the CPU solver is unchanged | L |
+| 09 | [Drift — liquid tunnel](09-drift-tunnel.md) | Standalone public instrument at `/drift` with playable lights and shared Flow audio | L |
 
 Recommended order: 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08. Workstream 01 is a prerequisite for the focus and sleep use cases. Workstreams 03 and 06 can run in parallel with 02 once 01 lands.
 
