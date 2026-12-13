@@ -12,7 +12,8 @@ export function normalizeSettings(value){
  const key=value?.soundscape;
  return {soundscape:typeof key==='string'&&Object.hasOwn(names,key)?key:'stillwater',bpm:Math.round(bound(value?.bpm,40,120,64)),
   volume:Math.round(bound(value?.volume,0,100,DEFAULT_MASTER_VOLUME)),density:scale(value?.density),travel:scale(value?.travel),
-  motion:motions.includes(value?.motion)?value.motion:'system'};
+  motion:motions.includes(value?.motion)?value.motion:'system',
+  auto:value?.auto!==false,timing:value?.timing==='quantized'?'quantized':'free',pinned:value?.pinned===true};
 }
 export function loadSettings(storage=globalThis.localStorage){
  try{return normalizeSettings(JSON.parse(storage.getItem(settingsKey)));}catch{return normalizeSettings();}

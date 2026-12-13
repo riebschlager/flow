@@ -1,7 +1,8 @@
+import {createRibbon} from './ribbon.js?rev=drift-121';
 import {createField} from './field.js?rev=drift-120';
 import {createCurrent} from './tunnel.js?rev=drift-120';
-import {DriftAudio} from './audio.js?rev=drift-120';
-import {names,loadSettings,saveSettings,multiplier} from './settings.js?rev=drift-120';
+import {DriftAudio} from './audio.js?rev=drift-121';
+import {names,loadSettings,saveSettings,multiplier} from './settings.js?rev=drift-121';
 
 const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
 const controls='a,button,input,select,textarea,summary,label,[contenteditable],#panel';
@@ -33,12 +34,14 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
   audio.contact(px,voice,level,hit,note=>current?.remember(hit,note,audio.engine));
  });
  const audio=new DriftAudio(settings,changed,engine,timer);
+ const ribbon=createRibbon({audio,$,on,doc,show,persist,blocked:()=>!panel.hidden});
  const reduced=()=>audio.settings.motion==='reduce'||audio.settings.motion==='system'&&system.matches;
  const now=()=>audio.engine.ctx?.currentTime??0;
 
  // ── Transport ──
  const labels={idle:'Begin listening',loading:'Loading sounds · Cancel',playing:'Pause',paused:'Resume',suspended:'Resume',error:'Try again'};
  function changed(state){
+  ribbon.sync();
   listen.textContent=labels[state];
   listen.classList.toggle('quiet',state==='playing'||state==='loading'&&started);
   hint.textContent=state==='error'?audio.notice||'Sound could not load. Try again.':state==='paused'&&audio.notice?audio.notice
@@ -50,7 +53,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
    release();gesture.reset();current?.interrupt(now());
   }
   if(audio.playing&&!started){started=true;x=y=.5;place();current?.welcome();}
-  if(audio.playing&&!wasPlaying){schedule(settled?recede.again:recede.first);settled=true;}
+  if(audio.playing&&!wasPlaying){if(doc.activeElement===listen)main.focus();schedule(settled?recede.again:recede.first);settled=true;}
   if(!audio.playing)show();
   wasPlaying=audio.playing;
   showSettings();persist();
@@ -67,7 +70,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
  function timerNow(){return (win.performance?.now?.()??Date.now())/1000;}
  function engaged(){
   const active=doc.activeElement,ui=active&&active!==body&&active!==main&&active.closest?.('header,footer');
-  return !panel.hidden||hover||edgeSince!==null||ui&&active.matches?.(':focus-visible');
+  return ribbon.engaged()||!panel.hidden||hover||edgeSince!==null||ui&&active.matches?.(':focus-visible');
  }
  function conceal(){
   if(!audio.playing||body.classList.contains('receded'))return;
@@ -127,14 +130,14 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
  // ── Field input ──
  function place(){field.style.left=x*100+'%';field.style.top=y*100+'%';}
  place();
- function release(){held=null;shift=false;pressed.clear();velocity.vx=velocity.vy=0;}
+ function release(){ribbon.cancel();held=null;shift=false;pressed.clear();velocity.vx=velocity.vy=0;}
  function switchTo(kind){if(source!==kind){source=kind;gesture.relocate();}}
  function move(e){
   x=Math.min(1,Math.max(0,(e.clientX-bounds.left)/bounds.width));y=Math.min(1,Math.max(0,(e.clientY-bounds.top)/bounds.height));place();
  }
  on(main,'pointermove',e=>{
   hover=false;
-  if(e.isPrimary===false||swallow===e.pointerId)return;
+  if((e.isPrimary===false&&held!==e.pointerId)||swallow===e.pointerId)return;
   if(e.pointerType==='touch'&&held!==e.pointerId)return;
   switchTo('pointer');move(e);
   pointer=e.pointerType==='mouse'&&!e.buttons?{x:e.clientX-bounds.left,y:e.clientY-bounds.top}:null;
@@ -142,7 +145,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
  on(main,'pointerenter',e=>{if(e.pointerType==='mouse')gesture.relocate();});
  on(main,'pointerleave',()=>{pointer=null;edgeSince=null;});
  on(main,'pointerdown',e=>{
-  if(e.isPrimary===false)return;
+  if(e.isPrimary===false&&(!ribbon.touching||held!==null))return;
   // An outside press closes the panel. It never also plays, moves or gathers.
   if(!panel.hidden){swallow=e.pointerId;closePanel(false);gesture.relocate();return;}
   if(e.button!==0)return;
@@ -233,6 +236,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
   const goal=audio.playing||!started?1:0;
   flow+=(goal-flow)*(1-Math.exp(-dt/.35));
   if(!goal&&flow<.003)flow=0;
+  if(audio.playing){audio.harmony.tick();ribbon.draw();}
   const motes=current.frame(dt*flow,2*x-1,2*y-1,reduced(),hand,audio.playing?audio.chord():null,now());
   if(audio.playing)gesture.update(motes,hand,dt,now());
   if(flow)govern(dt,stamp/1000);

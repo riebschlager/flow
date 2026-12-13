@@ -3,7 +3,7 @@
 export let listeners=0;
 class Node{
  constructor(tag='div',id='',parent=null){
-  this.tag=tag;this.id=id;this.parent=parent;this.children=[];this.handlers=new Map();this.style={};this.attributes={};
+  this.tag=tag;this.id=id;this.parent=parent;this.children=[];this.handlers=new Map();this.style={setProperty(k,v){this[k]=v;}};this.attributes={};
   this.hidden=false;this.textContent='';this.value='';this.options=[];
   const names=new Set();
   this.classList={add:n=>names.add(n),remove:n=>names.delete(n),contains:n=>names.has(n),toggle:(n,on=!names.has(n))=>{on?names.add(n):names.delete(n);return on;}};
@@ -57,7 +57,10 @@ export function createPage({width=1000,height=600,reduced=false,webgl=false}={})
  for(const [tag,id] of [['select','soundscape'],['span','soundStatus'],['button','retry'],['output','tempo'],['input','bpm'],['output','crowd'],['input','density'],['output','pace'],['input','travel'],['output','level'],['input','volume'],['select','motion']])inputs[id]=make(tag,id,panel);
  inputs.motion.options=[{value:'system',textContent:''},{value:'reduce'},{value:'full'}];
  const reveal=make('button','reveal',body),footer=make('footer','',body),listen=make('button','listen',footer),hint=make('p','hint',footer);
- const all=[main,canvas,field,header,back,settings,panel,reveal,footer,listen,hint,...Object.values(inputs)];
+ const ribbon=make('section','ribbon',body),pads=make('div','pads',ribbon);
+ const keys=['advance','timing','pin'].map(id=>make('button',id,ribbon));
+ const chords=[0,1,2,3].map(i=>make('button','pad'+i,pads));
+ const all=[ribbon,pads,...keys,...chords,main,canvas,field,header,back,settings,panel,reveal,footer,listen,hint,...Object.values(inputs)];
  doc.body=body;doc.activeElement=body;
  doc.getElementById=id=>all.find(n=>n.id===id)??null;
  doc.querySelector=s=>({main,canvas,header,footer}[s]??null);

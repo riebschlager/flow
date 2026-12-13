@@ -1,5 +1,7 @@
 import {AmbientAudio,progressions,soundscapes,parseChord,pitchForPosition} from '../music.js?rev=chaos-86';
-import {normalizeSettings,names,settingsKey} from './settings.js?rev=drift-120';
+import {normalizeSettings,names,settingsKey} from './settings.js?rev=drift-121';
+
+import {Harmony} from './harmony.js?rev=drift-121';
 
 export {normalizeSettings,names,settingsKey};
 const bound=(v,min,max,fallback)=>Number.isFinite(v)?Math.min(max,Math.max(min,v)):fallback;
@@ -19,6 +21,7 @@ export class DriftAudio{
   // Opt into WebAudioFont visual curves. Read them from the matching returned envelope.
   engine.onVisualNote??=()=>{};
   this.engine=engine;this.settings=normalizeSettings(settings);this.onChange=onChange;this.timer=timer;
+  this.harmony=new Harmony(this,progressions.weightless);
   this.state='idle';this.beats=0;this.choice=0;this.target=null;this.failed=null;this.notice='';
  }
  setState(state){this.state=state;this.onChange(state);}
@@ -26,7 +29,7 @@ export class DriftAudio{
  get playing(){return this.state==='playing';}
  get active(){return this.playing||this.state==='loading';}
  position(){return this.beats+(this.playing?(this.engine.ctx.currentTime-this.origin)*this.settings.bpm/60:0);}
- chord(ahead=0){const chords=progressions.weightless;return chords[Math.floor((this.position()+ahead*this.settings.bpm/60)/4)%chords.length];}
+ chord(ahead=0){const h=this.harmony;return h.chords[h.index(this.position()+ahead*this.settings.bpm/60)];}
  // Fade the master, then clear the queue. Never cut ringing envelopes at full level.
  quiet(suspend){
   const engine=this.engine;
@@ -41,7 +44,7 @@ export class DriftAudio{
   },release*1000);
  }
  pause(state='paused'){
-  if(this.state==='playing')this.beats=this.position();
+  if(this.playing){this.harmony.release(true);this.beats=this.position();}
   this.run?.abort();this.quiet(state==='suspended');this.setState(state);
  }
  // Hidden pages and interrupted contexts. A deliberate pause is never overridden.
@@ -49,7 +52,12 @@ export class DriftAudio{
  resume(){if(this.state==='suspended')return this.start({auto:true});}
  configure(value){
   const next=normalizeSettings({...this.settings,...value}),engine=this.engine;
-  if(this.playing){this.beats=this.position();this.origin=engine.ctx.currentTime;}
+  if(this.playing){
+   this.harmony.tick();
+   if(next.bpm!==this.settings.bpm)this.harmony.reschedule();
+   this.beats=this.position();this.origin=engine.ctx.currentTime;
+  }
+  if(next.auto&&!this.settings.auto)this.harmony.until=this.beats+4;
   const key=next.soundscape;
   next.soundscape=this.settings.soundscape;this.settings=next;
   engine.bpm=next.bpm;engine.volume=next.volume/100;engine.update();
@@ -134,7 +142,7 @@ export class DriftAudio{
   catch(error){if(!signal.aborted){this.notice=error?.message||'Sound could not load.';this.pause('error');}}
  }
  destroy(){
-  this.choice++;this.run?.abort();this.timer.clearTimeout(this.fade);
+  this.harmony.release(true);this.choice++;this.run?.abort();this.timer.clearTimeout(this.fade);
   if(this.engine.ctx){this.engine.setPlaying(false);this.engine.ctx.close?.().catch(()=>{});this.engine.ctx=null;}
   this.state='idle';
  }
