@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
-import {DriftAudio,normalizeSettings} from '../public/drift/audio.js';
+import {DriftAudio,normalizeSettings,release} from '../public/drift/audio.js';
 import {soundscapes,pitchForPosition} from '../public/music.js';
-const notes=[],loads=[],ctx={currentTime:100};
-let unblock;
-const engine={ctx,initialize:async()=>{},update(){},setPlaying(on){this.playing=on;},load(key){loads.push(key);},note(...args){notes.push(args);}};
-const audio=new DriftAudio(null,()=>{},engine);
-assert.deepEqual(normalizeSettings({soundscape:'constructor',volume:null,bpm:'bad'}),{soundscape:'stillwater',volume:70,bpm:64});
+const notes=[],loads=[],ctx={currentTime:100,state:'running',suspended:0,async suspend(){this.suspended++;},async resume(){}};
+let unblock,pendingTimer=null;
+const timer={setTimeout(fn,ms){pendingTimer={fn,ms};return pendingTimer;},clearTimeout(t){if(t===pendingTimer)pendingTimer=null;}};
+const flush=()=>{const t=pendingTimer;pendingTimer=null;t?.fn();};
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+const engine={ctx,cancels:0,initialize:async()=>{},update(){},setPlaying(on){this.playing=on;if(!on)this.cancels++;},load(key){loads.push(key);},note(...args){notes.push(args);}};
+const audio=new DriftAudio(null,()=>{},engine,timer);
+assert.deepEqual(normalizeSettings({soundscape:'constructor',volume:null,bpm:'bad'}),{soundscape:'stillwater',volume:70,bpm:64,density:1,travel:1,motion:'system'});
 await audio.contact(.5,0);assert.equal(notes.length,0);
 await audio.start();
 assert.deepEqual(loads,soundscapes.stillwater.voices);
@@ -17,16 +20,69 @@ assert.equal(notes[0][0],'vibes');assert.equal(notes[0][1],pitchForPosition('A',
 ctx.currentTime+=1.875;audio.configure({...audio.settings,bpm:120});
 ctx.currentTime+=.99;assert.equal(audio.chord(),'A');
 ctx.currentTime+=.01;assert.equal(audio.chord(),'Bm7');
+// Density, travel and motion are visual. They must never touch the clock or the mix.
+const before=[audio.position(),engine.bpm,engine.reverb,engine.delay];
+audio.configure({density:1.5,travel:.5,motion:'reduce'});
+assert.deepEqual([audio.position(),engine.bpm,engine.reverb,engine.delay],before);
+assert.deepEqual([audio.settings.density,audio.settings.travel,audio.settings.motion],[1.5,.5,'reduce']);
+
+// A pause fades the master first and only then clears the queue.
+const cancels=engine.cancels;
 audio.pause();assert.ok(notes[0][3].signal.aborted);
+assert.equal(engine.playing,false);assert.equal(engine.cancels,cancels,'no hard cut while the master is still audible');
+assert.equal(pendingTimer.ms,release*1000);flush();assert.equal(engine.cancels,cancels+1);
+assert.equal(ctx.suspended,0,'a manual pause keeps the context for a quick return');
 ctx.currentTime+=10;await audio.start();assert.equal(audio.chord(),'Bm7');
+// Resuming inside the fade must not let the stale timer cut the new sound.
+audio.pause();await audio.start();flush();assert.equal(engine.cancels,cancels+1);assert.ok(engine.playing);
+
+// Swapping soundscapes keeps the current voices playable until the new set has loaded.
 const slow=new Promise(resolve=>unblock=resolve);
 engine.load=key=>key==='musicbox'?slow:null;
 const old=audio.configure({soundscape:'glasshouse'});
-await new Promise(resolve=>setImmediate(resolve));
-await audio.contact(.5,0);assert.equal(notes.length,1);
+await settle();
+assert.equal(audio.state,'playing');assert.equal(audio.target,'glasshouse');assert.equal(audio.settings.soundscape,'stillwater');
+const count=notes.length;
+await audio.contact(.5,0);assert.equal(notes.length,count+1);assert.equal(notes.at(-1)[0],soundscapes.stillwater.voices[0]);
+// The most recent choice wins over a slower, older one.
 await audio.configure({soundscape:'nightgarden'});
-unblock();await old;assert.equal(engine.delay,.28);
+assert.equal(audio.settings.soundscape,'nightgarden');assert.equal(engine.delay,soundscapes.nightgarden.delay/100);
+unblock();await old;assert.equal(audio.settings.soundscape,'nightgarden');assert.equal(engine.delay,.28);
+// Returning to the current soundscape cancels a pending swap.
+const late=[];engine.load=key=>new Promise(resolve=>late.push(resolve));
+const abandoned=audio.configure({soundscape:'softhorizon'});await settle();
+audio.configure({soundscape:'nightgarden'});assert.equal(audio.target,null);
+late.forEach(f=>f());await abandoned;assert.equal(audio.settings.soundscape,'nightgarden');
+// A failed swap leaves the previous set playing and reports it. Retry succeeds.
+engine.load=async key=>{if(soundscapes.orbitalrelay.voices.includes(key)&&!soundscapes.nightgarden.voices.includes(key))throw Error('blocked');};
+await audio.configure({soundscape:'orbitalrelay'});
+assert.equal(audio.state,'playing');assert.equal(audio.settings.soundscape,'nightgarden');assert.equal(audio.failed.key,'orbitalrelay');
+assert.match(audio.failed.message,/Orbital relay could not load/);
+await audio.contact(.5,1);assert.equal(notes.at(-1)[0],soundscapes.nightgarden.voices[1]);
+engine.load=async()=>{};await audio.retry();assert.equal(audio.settings.soundscape,'orbitalrelay');assert.equal(audio.failed,null);
+// Pausing during a swap still honors the choice, without starting playback.
+const gate=[];engine.load=()=>new Promise(resolve=>gate.push(resolve));
+const paused=audio.configure({soundscape:'breathingroom'});await settle();audio.pause();flush();
+gate.forEach(f=>f());await paused;assert.equal(audio.settings.soundscape,'breathingroom');assert.equal(audio.state,'paused');assert.equal(engine.playing,false);
+engine.load=async()=>{};
+
+// Automatic suspension is distinct from a pause, and only it resumes on its own.
+await audio.start();ctx.currentTime+=2;const beat=audio.position();
+audio.suspend();assert.equal(audio.state,'suspended');flush();assert.equal(ctx.suspended,1);
+ctx.currentTime+=30;await audio.resume();assert.equal(audio.state,'playing');assert.ok(Math.abs(audio.position()-beat)<1e-9,'no time jump on return');
+audio.pause();flush();audio.suspend();assert.equal(audio.state,'paused');await audio.resume();assert.equal(audio.state,'paused','a deliberate pause is never undone');
+// A browser that refuses to restart without a gesture waits for one.
+await audio.start();audio.suspend();flush();
+engine.initialize=async({autoplay})=>{if(autoplay)throw new DOMException('Press Play to listen.','NotAllowedError');};
+await audio.resume();assert.equal(audio.state,'paused');assert.match(audio.notice,/Resume/);
+engine.initialize=async()=>{};
+
 audio.pause();const pending=audio.start();audio.pause();await pending;assert.equal(engine.playing,false);
-engine.load=async()=>{throw Error();};await audio.start();assert.equal(audio.state,'error');
+engine.load=async()=>{throw Error('Could not load Glass. Try again.');};await audio.start();assert.equal(audio.state,'error');assert.match(audio.notice,/Could not load/);
 engine.load=async()=>{};await audio.start();assert.ok(audio.playing);
+// Interrupted contexts (calls, other apps) suspend rather than pause.
+const listeners=[];ctx.addEventListener=(type,fn)=>listeners.push(fn);audio.watched=null;audio.watch();
+ctx.state='interrupted';listeners.forEach(fn=>fn());assert.equal(audio.state,'suspended');ctx.state='running';
+// Teardown closes the one context and abandons stale work.
+ctx.close=async()=>{ctx.closed=true;};audio.destroy();assert.ok(ctx.closed);assert.equal(engine.ctx,null);
 console.log('Drift audio passed');

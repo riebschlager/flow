@@ -1,30 +1,67 @@
 @import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap');
-:root{color-scheme:dark;font:100% 'Instrument Sans',system-ui,sans-serif;color:#effaff;background:#030817}
-body{margin:0;overflow:hidden}
-main,canvas{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;touch-action:none;user-select:none;cursor:none}
+:root{color-scheme:dark;font:100% 'Instrument Sans',system-ui,sans-serif;color:#effaff;background:#030817;--inset:clamp(14px,4vmin,42px);--side:clamp(16px,4vw,64px);--glass:#080d2185;--line:#c6eaff33}
+body{margin:0;overflow:hidden;position:fixed;inset:0;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+main,canvas{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:none}
+main{outline:none;background:radial-gradient(ellipse at 25% 85%,#0a404c77,transparent 54%),radial-gradient(ellipse at 83% 20%,#33296488,transparent 55%),#030817}
 main>*{pointer-events:none}
-main{background:radial-gradient(ellipse at 25% 85%,#0a404c77,transparent 54%),radial-gradient(ellipse at 83% 20%,#33296488,transparent 55%),#030817}
-h1{position:absolute;top:21%;left:50%;transform:translate(-50%,-50%);margin:0;font:italic 400 clamp(3rem,11vmin,7rem)/1 'Instrument Serif',Georgia,serif;letter-spacing:-.045em;text-shadow:0 0 44px #a4d9ff59;transition:opacity 1s}
-.playing h1{opacity:.35}
-header{position:absolute;inset:clamp(14px,4vmin,42px) clamp(16px,4vw,64px) auto;display:flex;justify-content:space-between;pointer-events:none}
+h1{position:absolute;top:21%;left:50%;transform:translate(-50%,-50%);margin:0;font:italic 400 clamp(3rem,11vmin,7rem)/1 'Instrument Serif',Georgia,serif;letter-spacing:-.045em;text-shadow:0 0 44px #a4d9ff59;transition:opacity 2.6s ease}
+.started h1{opacity:0}
+/* Controls recede while playing. They stay in the tab order and return on focus. */
+header,footer{position:fixed;pointer-events:none;transition:opacity .9s ease,visibility 0s}
+header{top:max(var(--inset),env(safe-area-inset-top));left:max(var(--side),env(safe-area-inset-left));right:max(var(--side),env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;z-index:2}
 header>*{pointer-events:auto}
-a,summary,button{display:block;text-decoration:none;color:inherit;font:500 .9375rem 'Instrument Sans',system-ui,sans-serif;cursor:pointer;border-radius:40px;padding:12px 17px;background:#080d2180;border:1px solid #c6eaff33;backdrop-filter:blur(14px)}
-summary{list-style:none}
-summary::-webkit-details-marker{display:none}
-summary:after{content:'＋';padding-left:10px}
-details[open] summary:after{content:'−'}
-section{position:absolute;right:0;top:54px;width:min(240px,68vw);padding:20px;border-radius:22px;background:#080f20f5;border:1px solid #adceff44;z-index:2}
-label{display:block;font-size:.9375rem}
-label+label{margin-top:18px}
-output{float:right;color:#b5cce1}
-select,input{box-sizing:border-box;width:100%;margin:8px 0 0;accent-color:#c9bcf5}
-select{font:inherit;background:#182136;padding:8px;border-radius:9px}
-footer{position:absolute;bottom:8%;width:100%;text-align:center;pointer-events:none}
-button{pointer-events:auto;margin:auto;font-size:1rem;padding:15px 29px;background:#e4ebff;color:#10162b;box-shadow:0 0 35px #afc6ff25}
-button:hover{background:white}
-a:hover,summary:hover{background:#233148}
-p{color:#d2ddea;margin:16px 0 0;text-shadow:0 1px 5px #000}
+.receded header,.receded footer{opacity:0;transition-duration:1.6s}
+.receded header *,.receded footer *{pointer-events:none}
+a,#settings,#listen{display:flex;align-items:center;gap:9px;min-height:44px;box-sizing:border-box;text-decoration:none;color:inherit;font:500 .9375rem 'Instrument Sans',system-ui,sans-serif;cursor:pointer;border-radius:40px;padding:0 18px;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);transition:background .25s,border-color .25s}
+a:hover,#settings:hover,#settings[aria-expanded=true]{background:#1b2840d9;border-color:#c6eaff55}
+#settings svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+#settings circle{fill:#0b1226}
+.tune{position:relative}
+.swapping #settings:after{content:'';width:6px;height:6px;border-radius:50%;background:#bfe9ff;margin-left:-2px;animation:breath 1.4s ease-in-out infinite}
+@keyframes breath{50%{opacity:.25}}
+:focus-visible{outline:2px solid #d9efff;outline-offset:3px}
+main:focus-visible #field{border-color:#e6fbffcc;box-shadow:0 0 0 3px #bfe9ff55,0 0 26px #70ddff30,inset 0 0 19px #89ddff24}
+/* Settings: one compact, quiet sheet. */
+#panel{position:absolute;right:0;top:calc(100% + 10px);width:min(296px,calc(100vw - 2*max(var(--side),16px)));max-height:calc(100dvh - 2*max(var(--inset),env(safe-area-inset-top)) - 64px);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:18px 20px 16px;border-radius:22px;background:#080f20eb;border:1px solid #adceff38;box-shadow:0 22px 60px #01030c99;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);cursor:auto;touch-action:pan-y}
+#panel[hidden]{display:none}
+.row{display:flex;justify-content:space-between;align-items:baseline;margin-top:14px}
+.row:first-child{margin-top:0}
+label{font-size:.9375rem;font-weight:500}
+output{font-size:.875rem;color:#b5cce1;font-variant-numeric:tabular-nums}
+.select{position:relative;margin-top:8px}
+.select:after{content:'';position:absolute;right:14px;top:50%;width:7px;height:7px;border:solid #b5cce1;border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg);pointer-events:none}
+select{appearance:none;-webkit-appearance:none;box-sizing:border-box;width:100%;min-height:42px;font:inherit;font-size:.9375rem;color:inherit;background:#172036;border:1px solid #adceff26;padding:0 36px 0 12px;border-radius:11px;cursor:pointer}
+select:hover{border-color:#adceff4d}
+input[type=range]{-webkit-appearance:none;appearance:none;display:block;box-sizing:border-box;width:100%;height:30px;margin:2px 0 0;background:transparent;cursor:pointer;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:linear-gradient(90deg,#c9bcf5aa,#7fdcf0aa)}
+input[type=range]::-moz-range-track{height:3px;border-radius:3px;background:linear-gradient(90deg,#c9bcf5aa,#7fdcf0aa)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7.5px;border-radius:50%;background:#eef3ff;border:0;box-shadow:0 0 0 4px #c9bcf522,0 0 16px #b9d8ff88}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#eef3ff;border:0;box-shadow:0 0 0 4px #c9bcf522,0 0 16px #b9d8ff88}
+input[type=range]:focus-visible{outline-offset:1px;border-radius:8px}
+.extent{display:flex;justify-content:space-between;margin-top:-3px;font-size:.75rem;color:#8ea3bd}
+.status{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin:0;font-size:.8125rem;line-height:1.35;color:#c4d4e6}
+.status:has(#soundStatus:empty):has(#retry[hidden]){display:none}
+.status{margin-top:8px}
+#retry{font:600 .8125rem 'Instrument Sans',system-ui,sans-serif;color:#d9f3ff;background:none;border:0;padding:4px 0;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.keys{margin:16px 0 0;padding-top:12px;border-top:1px solid #adceff1f;font-size:.75rem;color:#8ea3bd}
+kbd{font:inherit;color:#c9d8ea}
+@media(hover:none){.keys{display:none}}
+footer{left:0;right:0;bottom:max(8%,calc(env(safe-area-inset-bottom) + 20px));text-align:center;padding:0 20px}
+#listen{pointer-events:auto;margin:auto;font-size:1rem;padding:0 29px;min-height:50px;background:#e4ebff;color:#10162b;border-color:transparent;box-shadow:0 0 35px #afc6ff25}
+#listen:hover{background:white}
+#listen.quiet{background:var(--glass);color:inherit;border-color:var(--line);box-shadow:none}
+#listen.quiet:hover{background:#1b2840d9}
+#hint{color:#d2ddea;margin:16px 0 0;text-shadow:0 1px 5px #000;min-height:1.2em}
+/* The one thing that stays while the controls rest. Tap or hover to bring them back. */
+#reveal{position:fixed;top:max(var(--inset),env(safe-area-inset-top));right:max(var(--side),env(safe-area-inset-right));width:44px;height:44px;display:flex;align-items:center;justify-content:center;gap:4px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;opacity:0;pointer-events:none;transition:opacity 1.6s ease;z-index:3}
+#reveal i{width:4px;height:4px;border-radius:50%;background:#dff4ff;box-shadow:0 0 8px #9fdcff}
+.receded #reveal{opacity:.34;pointer-events:auto}
+.receded #reveal:hover{opacity:.9;transition-duration:.2s}
 #field{position:absolute;box-sizing:border-box;border-radius:50%;transform:translate(-50%,-50%)}
 #field{width:14vmin;height:14vmin;border:1px solid #bef4ff77;background:radial-gradient(circle,#dcffff 1px,transparent 2px 45%,#88e9ff18 70%);box-shadow:0 0 26px #70ddff14,inset 0 0 19px #89ddff24}
-@media(max-height:450px){footer{bottom:3%}p{margin-top:5px}section{padding:12px}label+label{margin-top:8px}}
-[hidden]{display:none}
+.lost main:after{content:'Restoring the current…';position:absolute;inset:auto 0 50%;text-align:center;color:#c4d4e6}
+.unsupported .tune,.unsupported #reveal{display:none}
+.unsupported #hint{max-width:30em;margin:auto}
+@media(max-height:500px){.tuning footer{opacity:0}.tuning footer *{pointer-events:none}footer{bottom:max(4%,calc(env(safe-area-inset-bottom) + 10px))}#hint{margin-top:6px}#listen{min-height:44px}h1{top:24%;font-size:clamp(2.4rem,13vmin,4rem)}#panel{padding:12px 16px}.row{margin-top:8px}.keys{margin-top:10px;padding-top:8px}}
+@media(prefers-reduced-motion:reduce){.swapping #settings:after{animation:none;opacity:.7}}
+[hidden]{display:none!important}

@@ -118,4 +118,22 @@ ctx.currentTime=25;
 await audio.contact(.5,2,.2,{rare:true});
 const sum=calls.slice(-3).reduce((s,c)=>s+c.expression.velocity*c.levelScale,0);
 assert.ok(Math.abs(sum-.2)<1e-8);
-console.log('Drift impressions, wraps, chamber easing, rare voicing and combined onset budget passed');
+// Transport interruptions let light fade with the sound instead of resurfacing later.
+{
+ const hushed=memory(),later=memory();
+ hushed.add(hit,note,engine);later.add(hit,note,engine);
+ hushed.update(2.5,0);const lit=hushed.colors[0];
+ hushed.interrupt(2.5);
+ hushed.update(2.5,0);assert.equal(hushed.colors[0],lit,'no flash at the moment of interruption');
+ hushed.update(2.75,0);later.update(2.75,0);assert.ok(hushed.colors[0]<later.colors[0]*.6);
+ assert.equal(hushed.update(3.01,0),0,'gone within half a second');
+ assert.equal(later.update(3.01,0),1);
+ assert.equal(hushed.update(40,0),0,'never resurfaces');
+ // A held camera keeps the ring in place and lets brightness carry the envelope.
+ const still=memory();still.add(hit,note,engine);still.update(2.5,1);
+ assert.ok(Math.abs(still.fronts[2]-1.1)<1e-6);assert.ok(still.colors[0]>lit);
+ const half=memory();half.add(hit,note,engine);half.update(2.5,.5);
+ assert.ok(half.fronts[2]>1.1&&half.fronts[2]<radius,'changing preference blends instead of jumping');
+ hushed.clear();assert.equal(hushed.update(2.5,0),0);
+}
+console.log('Drift impressions, wraps, chamber easing, rare voicing, interruption and combined onset budget passed');

@@ -60,7 +60,7 @@ for(const fps of [30,60]){
  const phrases=createCurrent();phrases.resize(1360,850);
  for(let i=0;i<7*fps;i++){
   const motes=phrases.frame(dt,0,0,false);
-  for(const m of motes)assert.equal(m.stage,m.depth<=8.7?'eligible':'distant');
+  for(const m of motes)assert.equal(m.stage,m.extra?'vacant':m.depth<=8.7?'eligible':'distant');
   const group=i===2*fps?1:i===6*fps?2:0;
   if(!group)continue;
   const trio=motes.filter(m=>m.group===group&&m.index<3).sort((a,b)=>a.index-b.index);

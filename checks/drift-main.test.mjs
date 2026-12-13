@@ -1,29 +1,34 @@
 import assert from 'node:assert/strict';
-import {DriftAudio} from '../public/drift/audio.js?rev=drift-105';
-import {createCurrent} from '../public/drift/tunnel.js?rev=drift-105';
-const nodes=new Map(),node=id=>{
- if(!nodes.has(id))nodes.set(id,{style:{},classList:{add(){},remove(){},toggle(){}},add(){}});
- return nodes.get(id);
-};
-let frame,clock;
-const notes=[];
-Object.assign(globalThis,{document:{getElementById:node,querySelector:id=>id==='canvas'?null:node(id)},Option:class{},innerWidth:1000,innerHeight:600,devicePixelRatio:2,matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>frame=t=>{if(clock)clock.currentTime=t/1000;fn(t)},addEventListener(){}});
-DriftAudio.prototype.start=function(){clock=this.engine.ctx={currentTime:0};this.origin=0;this.setState('playing');};
-DriftAudio.prototype.contact=function(x,color){assert.ok(x>0&&x<1);notes.push(color);};
-await import('../public/drift/main.js');
-const path=createCurrent();path.resize(innerWidth,innerHeight);
-frame(1);path.frame(0,0,0,false);assert.deepEqual(notes,[]);
-node('listen').onclick();path.welcome();
-let motes;
-for(let i=1;i<=192;i++){frame(1+i*16);motes=path.frame(.016,0,0,false);}
-assert.deepEqual(notes,[0]);
-const target=motes.find(m=>m.visible&&m.depth>3.5&&m.depth<8&&m.voice!==0&&motes.every(other=>other===m||Math.hypot(m.x-other.x,m.y-other.y)>90));
-const move=()=>node('main').onpointermove({clientX:target.x,clientY:target.y});
-for(let i=193;i<=230;i++){
- move();frame(1+i*16);
- path.frame(.016,target.x/500-1,target.y/300-1,false);
+import {mount} from '../public/drift/instrument.js?rev=drift-120';
+import {createCurrent} from '../public/drift/tunnel.js?rev=drift-120';
+import {soundscapes} from '../public/music.js';
+import {createPage,createEngine} from './drift-dom.mjs';
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+const page=createPage(),engine=createEngine(page);
+const drift=mount({doc:page.doc,win:page.win,storage:page.storage,engine,timer:page.timer,makeCurrent:(c,o)=>createCurrent(null,o)});
+const voices=soundscapes.stillwater.voices,played=()=>engine.notes.map(n=>voices.indexOf(n.voice));
+for(let i=0;i<60;i++)page.tick();
+assert.equal(engine.ctx,null,'no audio context before activation');
+assert.deepEqual(engine.notes,[]);
+page.listen.dispatch('click');await settle();
+assert.equal(drift.audio.state,'playing');
+for(let i=0;i<192;i++){page.tick();await settle();}
+assert.equal(played().length,1,'the welcome arc reaches the resting field');
+const first=played()[0];
+const motes=drift.current.motes,{width,height}={width:1000,height:600};
+const target=motes.find(m=>m.visible&&m.depth>3.5&&m.depth<8&&motes.every(other=>other===m||!other.visible||Math.hypot(m.x-other.x,m.y-other.y)>90));
+assert.ok(target,'a separated light to follow');
+const id=target.id;
+for(let i=0;i<38;i++){
+ page.main.dispatch('pointermove',{clientX:target.x,clientY:target.y,pointerType:'mouse',isPrimary:true,buttons:0});
+ page.tick();await settle();
 }
-assert.deepEqual(notes,[0,target.voice],'following a light must not retrigger it');
-node('listen').onclick();node('main').onpointermove({clientX:0,clientY:0});frame(4100);move();frame(4200);
-assert.equal(notes.length,2);
+assert.deepEqual(played(),[first,target.voice],'following a light must not retrigger it');
+assert.notEqual(target.id===id&&target.stage,'eligible');
+page.listen.dispatch('click');
+page.main.dispatch('pointermove',{clientX:0,clientY:0,pointerType:'mouse',isPrimary:true});
+for(let i=0;i<150;i++){page.tick();await settle();}
+assert.equal(engine.notes.length,2,'paused field stays silent');
+assert.ok(drift.state.flow<.01,'the current comes gently to rest while paused');
+drift.destroy();
 console.log('Drift field passed');

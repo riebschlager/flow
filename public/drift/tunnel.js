@@ -1,6 +1,6 @@
 import * as T from './three-0.180.0.js?rev=drift-102';
 
-import {memory,capacity,breathe,speed} from './memory.js?rev=drift-105';
+import {memory,capacity,breathe,speed} from './memory.js?rev=drift-120';
 
 const {sin,cos,PI,min,max}=Math,turn=2*PI,V=T.Vector3;
 export const step=.375,rings=144,sides=112;
@@ -179,9 +179,10 @@ function walls(geometry,time,lens,chamber,traces,traceCount){
  return mesh;
 }
 
-const dustCount=1100,count=15,spacing=.84,grains=20;
+const dustCount=1100,count=15,spacing=.84,grains=20,extraCount=8,cycle=count*spacing;
+export const slots=count+extraCount;
 function lights(time){
- const geo=new T.BufferGeometry(),total=dustCount+count+capacity*grains;
+ const geo=new T.BufferGeometry(),total=dustCount+slots+capacity*grains;
  const positions=attribute(geo,'position',total,3),style=attribute(geo,'style',total,3);
  const focus=attribute(geo,'focus',total,1),scale={value:1};
  const points=new T.Points(geo,new T.ShaderMaterial({
@@ -283,14 +284,25 @@ export function rarePass(id){
  const stretch=Math.floor(id/161);
  return id%161===7*(12+Math.round(5*sin(stretch*2.39)))+5;
 }
-function spawn(m,id,s){
- const group=Math.floor(id/7),index=id%7,rare=rarePass(id);
- Object.assign(m,{id,s,rare,voice:rare?2:index<3?[2,0,1][group%2?2-index:index]:(id+2)%4,group,index,
-  event:null,stage:'distant',waiting:false,cloud:null,sample:null,age:0,strength:0,pullX:0,pullY:0,glow:0});
+const hash=n=>{const x=sin(n*12.9898+78.233)*43758.5453;return x-Math.floor(x);};
+// Density is decided once per pass, far down the current. Visible lights never appear or vanish.
+// Below 1× whole phrases and solitary lights stay away. Above 1× an interleaved pool of
+// solitary lights fills in. Rare passes are never removed and extra lights are never rare.
+export function present(id,density,extra=false){
+ if(extra)return hash(id*1.37+.5)<(density-1)*2;
+ if(density>=1)return true;
+ const group=Math.floor(id/7),index=id%7;
+ return index<3?hash(group*7.1+.3)<.55+.9*(density-.5):hash(id*3.3+.7)<.45+1.1*(density-.5);
+}
+export const extraBase=1e6;
+function spawn(m,id,s,density=1,extra=false){
+ const group=extra?-1:Math.floor(id/7),index=extra?7:id%7,rare=!extra&&rarePass(id);
+ Object.assign(m,{id,s,rare,extra,voice:rare?2:index<3?[2,0,1][group%2?2-index:index]:(id+2)%4,group,index,
+  event:null,stage:rare||present(id,density,extra)?'distant':'vacant',waiting:false,cloud:null,sample:null,age:0,strength:0,pullX:0,pullY:0,glow:0,visible:false});
  return m;
 }
 
-export function createCurrent(canvas){
+export function createCurrent(canvas,{density=1,travel=1}={}){
  const renderer=canvas&&new T.WebGLRenderer({canvas,alpha:false,antialias:true});
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(74,1,.1,62),path=tube(),time={value:0},wallTime={value:0};
  const traces=memory(),traceCount={value:0},chamber={value:new V(0,1,0)};
@@ -302,25 +314,35 @@ export function createCurrent(canvas){
  if(renderer){
   renderer.setClearColor(0x113d55);
   scene.add(walls(path.geometry,wallTime,lens,chamber,traces,traceCount),swarm.points);
+  canvas.addEventListener('webglcontextlost',lose);canvas.addEventListener('webglcontextrestored',restore);
  }
+ // Three.js rebuilds programs and uploads on restore. Hold the picture until then.
+ function lose(){lost=true;}
+ function restore(){lost=false;dirty=true;}
  const q=new T.Quaternion(),p=new V(),offset=new V(),axis=new V(),origin=new V(),aim=new V(),rotation=new T.Quaternion();
- const motes=Array.from({length:count},(_,i)=>spawn({point:new V()},i,2+i*spacing));
+ const motes=Array.from({length:count},(_,i)=>spawn({point:new V()},i,2+i*spacing,density));
+ let extras=0;
+ for(let i=0;i<extraCount;i++)motes.push(spawn({point:new V()},extraBase+extras++,2.42+i*cycle/extraCount,density,true));
  const dust=Array.from({length:dustCount},()=>[Math.random()*26,Math.random()*turn,Math.sqrt(Math.random())*4.6,Math.random()]);
  let dirty=true,drift=0,distance=0,next=count,width,height,px=0,py=0,initialized=false,lead=null,restAt=Infinity,restX=0,restY=0,still=0;
+ let lost=false,quality=1,pace=travel,calm=null;
+ const target={density,travel};
  function resize(w,h){
   dirty=true;width=w;height=h;camera.aspect=w/h;
   camera.fov=74+max(0,1-w/h)*33;camera.updateProjectionMatrix();
   if(renderer){
-   const ratio=min(devicePixelRatio,1.65,Math.sqrt(2200000/(w*h)));
+   // Render scale only. Hit testing, field size and sprites stay in CSS pixels.
+   const ratio=min(devicePixelRatio,1.65,Math.sqrt(2200000/(w*h)))*quality;
    renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);swarm.scale.value=ratio;
   }
  }
  function welcome(x=0,y=0){
   restX=x;restY=y;
-  restAt=time.value+9+2.6*sin(next*3.7);
+  // A sparser current also rests longer between offered encounters.
+  restAt=time.value+(9+2.6*sin(next*3.7))/Math.sqrt(target.density);
   lead=null;
   for(const m of motes){
-   if(m.rare||m.stage!=='eligible'&&m.stage!=='distant')continue;
+   if(m.rare||m.extra||m.stage!=='eligible'&&m.stage!=='distant')continue;
    if(!lead||Math.abs(m.s-drift-6.7)<Math.abs(lead.s-drift-6.7))lead=m;
   }
   if(!lead)return;
@@ -340,16 +362,16 @@ export function createCurrent(canvas){
   if(c.event)c.end=t+max(.6,c.event.end-c.event.at-.12);
   c.voice=m.voice;c.power=m.strength;c.seed=m.id;
  }
- function scatter(t,reduced){
-  let k=dustCount+count;
+ function scatter(t,calm){
+  let k=dustCount+slots;
   for(const c of clouds){
    if(t>=c.end)continue;
    const age=t-c.start,u=age/(c.end-c.start);
    const opacity=(.5+.38*c.power)*fade(age/.09)*(c.event?.id===c.seed?c.event.amplitude*fade((1-u)*2):fade(1-u));
    if(opacity<.001)continue;
    for(let j=0;j<grains;j++){
-    const a=j*2.4+c.seed+.6*age,r=c.rare?(.13+.035*(j%3))*(reduced?1:1+Math.sqrt(age)):(.03+.04*(j%5))*Math.sqrt(age)*(.8+c.power);
-    const lift=reduced?0:age*(.08+.04*sin(j));
+    const a=j*2.4+c.seed+.6*age,r=c.rare?(.13+.035*(j%3))*(1+(1-calm)*Math.sqrt(age)):(.03+.04*(j%5))*Math.sqrt(age)*(.8+c.power);
+    const lift=(1-calm)*age*(.08+.04*sin(j));
     positions.setXYZ(k,c.origin.x+r*cos(a),c.origin.y+r*sin(a)+lift,c.origin.z-age*(.66+.23*cos(j)));
     style.setXYZ(k,(c.rare?6:3)+j%5,opacity,c.voice);
     focus.setX(k++,-1);
@@ -357,18 +379,23 @@ export function createCurrent(canvas){
   }
   swarm.points.geometry.setDrawRange(0,k);
  }
+ // reduced is the listener's preference. Ease every consequence of a change, never jump.
  function frame(dt,x,y,reduced,hand,chord,now=0){
   if(!dirty&&!dt)return motes;
   dirty=false;
   const t=time.value+=dt;
-  wallTime.value+=reduced?0:dt;
-  breathe(chamber.value,dt,wallTime.value,chord,reduced);
-  traceCount.value=traces.update(now,reduced);
-  const travel=dt*speed(t);
-  if(!reduced)distance+=travel;
-  drift+=reduced?dt*.55:travel;
+  calm=calm===null?+reduced:calm+(+reduced-calm)*(1-Math.exp(-dt/.8));
+  if(Math.abs(calm-reduced)<.002)calm=+reduced;
+  pace+=(target.travel-pace)*(1-Math.exp(-dt/1.4));
+  // The wall keeps a faint, slow life even when the camera holds still.
+  wallTime.value+=dt*(1-.88*calm);
+  breathe(chamber.value,dt,wallTime.value,chord,calm);
+  traceCount.value=traces.update(now,calm);
+  const travel=dt*speed(t)*pace;
+  distance+=travel*(1-calm);
+  drift+=travel*(1-calm)+dt*.55*pace*calm;
   path.update(distance);
-  const ease=1-Math.exp(-dt*2.4),factor=reduced?0:1/max(1,Math.hypot(x,y));
+  const ease=1-Math.exp(-dt*2.4),factor=(1-calm)/max(1,Math.hypot(x,y));
   px+=(x*factor-px)*ease;py+=(y*factor-py)*ease;
   center(distance,camera.position);
   // Keep a level horizon even when the transported wall frame accumulates twist.
@@ -392,13 +419,16 @@ export function createCurrent(canvas){
    positions.setXYZ(i,p.x,p.y,p.z);
    style.setXYZ(i,(1.6+size*3.2)*min(2.8,6/(d+1)+.5),(.11+.37*size)*fade(d/1.5)*fade((26-d)/13),-1);
   }
-  for(let i=0;i<count;i++){
+  for(let i=0;i<slots;i++){
    const m=motes[i],k=i+dustCount;
    if(m.s-drift<1.1){
     if(m===lead)lead=null;
-    spawn(m,next++,m.s+count*spacing);
+    if(m.extra)spawn(m,extraBase+extras++,m.s+cycle,target.density,true);
+    else spawn(m,next++,m.s+cycle,target.density);
    }
-   const d=m.depth=m.s-drift,a=.84+m.id*2.4+.48*sin(m.id*31.3)+.42*sin(t*.46+m.id)+.12*t;
+   const d=m.depth=m.s-drift;
+   if(m.stage==='vacant'){m.visible=false;style.setXYZ(k,0,0,0);continue;}
+   const a=.84+m.id*2.4+.48*sin(m.id*31.3)+.42*sin(t*.46+m.id)+.12*t;
    const spread=min(1,camera.aspect*1.32),r=2.02+.89*sin(m.id*9.17+t*.36);
    let u=r*cos(a)*spread,v=r*sin(a);
    if(m.index<3){
@@ -457,11 +487,24 @@ export function createCurrent(canvas){
    focus.setX(k,clarity+.32*m.glow+bloom*m.strength);
    style.setXYZ(k,(m.rare?1.63:1)*size*(1+.26*m.glow+bloom*(.18+.29*m.strength)),alpha*(.56+.44*clarity+.29*m.glow+.24*bloom),m.voice+(m.rare?4:0));
   }
-  scatter(t,reduced);
+  scatter(t,calm);
   positions.needsUpdate=style.needsUpdate=focus.needsUpdate=true;
-  renderer?.render(scene,camera);
+  if(!lost)renderer?.render(scene,camera);
   return motes;
  }
  const view=new T.Quaternion();
- return {resize,frame,welcome,camera,remember};
+ function tune({density,travel}){
+  if(Number.isFinite(density))target.density=min(1.5,max(.5,density));
+  if(Number.isFinite(travel))target.travel=min(1.5,max(.5,travel));
+ }
+ function scale(q){q=min(1,max(.5,q));if(q!==quality){quality=q;if(width)resize(width,height);}return quality;}
+ function dispose(){
+  canvas?.removeEventListener('webglcontextlost',lose);canvas?.removeEventListener('webglcontextrestored',restore);
+  scene.traverse(o=>{o.geometry?.dispose();o.material?.uniforms?.flow?.value.dispose();o.material?.dispose();});
+  renderer?.dispose();
+ }
+ // Sound stopped. Let impressions fade with it and forget any light still waiting to sound.
+ function interrupt(now){traces.interrupt(now);dirty=true;}
+ const state=()=>({distance,drift,pace,calm,quality,lost,time:time.value,events:traceCount.value,renderer:renderer?.info});
+ return {resize,frame,welcome,camera,remember,tune,scale,dispose,interrupt,state,motes};
 }
