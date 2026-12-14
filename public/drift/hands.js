@@ -56,7 +56,9 @@ function associate(tracks,samples,time,size){
 
 function smooth(point,previous,dt,size){
  const speed=distance(point,previous)/size*1000/dt;
- const tau=5+48/(1+(speed/.22)**2);
+ // Settle small tremors, then shed most of the smoothing during a strike.
+ // Time constants in ms, speed in short canvas sides per second.
+ const tau=5+78/(1+(speed/.26)**3);
  const retain=Math.exp(-dt/tau);
  return {x:point.x+(previous.x-point.x)*retain,y:point.y+(previous.y-point.y)*retain};
 }
@@ -98,7 +100,10 @@ export function createHands(){
    const points=fresh?s.points:s.points.map((p,j)=>smooth(p,old.points[j],dt,size));
    const tips=fingers.map((name,j)=>{
     const index=4*(j+1),point=points[index],prior=old?.tips[j];
-    const active=point.x>=0&&point.x<=width&&point.y>=0&&point.y<=height;
+    // A smoothed tip can trail the measured point across the crop boundary.
+    const raw=s.points[index];
+    const active=raw.x>=0&&raw.x<=width&&raw.y>=0&&raw.y<=height
+     &&point.x>=0&&point.x<=width&&point.y>=0&&point.y<=height;
     const continuous=active&&!fresh&&prior.active&&distance(point,prior)<.36*size;
     return {...point,id:id+'-'+name,r:.02*size,active,confidence:active?1:0,path:continuous?prior.path:++path};
    });

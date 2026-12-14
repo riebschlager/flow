@@ -1,4 +1,4 @@
-import {createHands} from './hands.js?rev=1';
+import {createHands} from './hands.js?rev=2';
 
 // Weave bowed strands through the joints. All strands converge at the actual tip.
 function strand(ctx,nodes,width,bow){

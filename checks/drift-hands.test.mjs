@@ -110,6 +110,16 @@ for(const hz of [30,60]){
   if(i>hz/2&&i<hz)noise=Math.max(noise,Math.abs(x-320));
   if(i>hz)lag=Math.max(lag,Math.abs(x-target));
  }
- assert(noise<1&&lag<3);
+ assert(noise<(hz===30?.5:.3)&&lag<3);
  console.log(hz+' Hz, ±2 px jitter residual and 600 px/s max lag (px)',noise.toFixed(2),lag.toFixed(2));
 }
+
+// The filter can still be inside when the measured tip leaves the crop.
+const border=createHands();
+function edgeTip(timestamp,x){
+ border.update({...source,timestamp,hands:[hand(x/1280)]},desktop,timestamp);
+ return tip(border.visible(timestamp)[0]);
+}
+const inside=edgeTip(0,2),leaving=edgeTip(33,-1),returning=edgeTip(66,3);
+assert(inside.active&&leaving.x>0&&!leaving.active);
+assert(returning.active&&returning.path!==inside.path);

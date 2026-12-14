@@ -74,7 +74,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
   $('cameraStatus').textContent=message??'';
  }
  const camera=createCamera({win,doc,notify:cameraState,
-  load:async()=> (await import('./hand-light.js?rev=2')).createHandLight,
+  load:async()=> (await import('./hand-light.js?rev=3')).createHandLight,
   ready:create=>{cameraMode(create(main,win));},
   observe:sample=>light.update(sample,bounds,win.performance.now())
  });
