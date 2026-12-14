@@ -232,6 +232,42 @@ Hold Dmaj7 with one hand and sweep through three lights with the other. Let the 
 
 **Checkpoint** — Perform the opening passage, then unpin both surfaces, silence Undercurrent and return to hands-off travel. Confirm the interface recedes, no held notes or effects remain stuck and ordinary one-finger gathering still feels like Phase 5.
 
+### 7 · Play the tunnel with your hands
+
+Choose **Enable camera** and lift a hand. A faint thread of light traces the palm and fingers inside the tunnel. Five brighter points follow the fingertips. Hold one still in the path of a peach mote. The mote leans in, blooms into a note and scatters into dust. Sweep two fingers through the next pair to answer it. Lower both hands and let the last notes ring out.
+
+The first milestone is a complete way to play passing motes without reaching for a mouse or keyboard after activation. Start with one hand, then support both. Keep the existing controls available for transport, Harmony and Space. Save gesture recognition for a later experiment.
+
+#### 7.1 · Invite the camera in
+
+- [ ] Offer an optional **Enable camera** control in Drift. Explain before asking for access that tracking runs on the device and the picture stays hidden. Request video only on explicit opt-in. Keep **Begin listening** independent. Enabling the camera alone stays silent.
+- [ ] Try MediaPipe Hand Landmarker behind a small tracking interface. Load the model and runtime only on demand. Process frames locally, never display the raw feed, and never record, upload or persist frames or landmarks. Keep camera activation out of saved settings.
+- [ ] Show loading, looking for hands and tracking states. Keep a visible, keyboard-accessible **Turn camera off** control even when the other controls recede. On denial, missing hardware or startup failure, explain what happened, offer retry and keep ordinary play available.
+- [ ] On disable, pause, page hide or exit, stop capture tracks, release tracking resources and clear contacts. Discard late results and close any stream that arrives after cancellation. Require a fresh opt-in to restart.
+
+**Checkpoint** — Load Drift without any camera or model request. Enable, deny, retry and cancel during startup. Verify the camera indicator turns off, no images appear or leave the device, and reload starts with the camera off.
+
+#### 7.2 · Make the hands easy to place
+
+- [ ] Mirror the front camera so reaching right moves the hand right. Map landmarks through one aspect-correct transform into the same canvas CSS pixels as projected motes. Use that transform for drawing and contact after resize or rotation. Start with screen-space overlap and the existing playable depth range. No reaching toward the lens is required.
+- [ ] Draw translucent filaments from the wrist through the knuckles, with a soft halo at each fingertip including the thumb. Keep the palm open enough to see an approaching core. Only the five halos per hand can play. Start each radius at 2% of the shorter canvas dimension and tune it against the visible glow.
+- [ ] Keep a stable identity for each hand and finger. Smooth jitter lightly and use the same positions for light and sound. Run tracking independently of rendering, dropping stale frames. On uncertain or lost tracking, disarm affected tips immediately and fade the drawing. Start a fresh path on reacquisition, ambiguous hand crossings or layout changes.
+
+**Checkpoint** — Reach toward each corner, spread and cross both hands, then hide one and return it on the opposite side. Check alignment in portrait and landscape. No invisible fingertip or jump across the gap should play a note.
+
+#### 7.3 · Turn contact into a phrase
+
+- [ ] Once camera mode is ready, release any gather and replace the ordinary field with the active tips. With no hands visible, keep travel and harmony moving with no new mote attacks. Restore ordinary input on disable or failure without sweeping from the last hand position.
+- [ ] Test each eligible mote against each tip using Phase 3’s relative swept contact in [field.js](../../public/drift/field.js). A moving mote can meet a still finger. A fast finger can cross between samples. Let the nearest tip attract the mote gently, with no summed pull from neighboring fingers. A near miss stays silent.
+- [ ] Take the earliest real contact per mote and latch its ID once across both hands. Bloom the core, light the touching tip briefly, send the existing reflection along the wall and dissolve the mote into dust. Use the existing voice, chord, graze dynamics and rare chord behavior. Route all fingers through one onset queue and the existing voice limits. Keep reduced-motion feedback to changes in light.
+- [ ] Replay synthetic landmark paths at 30 and 60 fps with slower tracking samples. Cover still contact, fast sweeps, palm-only passes, two tips on one mote, distinct motes in succession, ten-tip clusters and tracking loss. Check for duplicate notes, delayed bursts and accidental attacks on input changes.
+
+**Checkpoint** — Play the opening phrase with hands alone on a laptop and a phone. Compare tracking on and off for frame times, response lag and audio stability. Tune tip size and smoothing until a player can intentionally graze one light, strike another and let a third slip between fingers. Record observations before choosing the final tracker and tuning values.
+
+#### Later experiment · Close a hand to soften the sound
+
+Try a sustained closed fist as a temporary low-pass filter on Drift’s mix. Ease the cutoff down as the hand closes and back to the unfiltered sound when it opens, disappears or camera mode ends. Use separate close and release thresholds to avoid chatter. Preserve the saved Space mix. Test whether one hand can shape the tone while the other plays, and whether curled fingertips should stop triggering motes during the gesture.
+
 ## Release evidence
 
 - [x] Add deterministic tests under `checks/` for projection, swept contact, one-shot IDs, hold expansion, queue limits, tempo continuity, pause and preset races. Include the exact commands and results in the handoff.
