@@ -2,8 +2,8 @@ import {createCamera} from './camera.js?rev=2';
 import {createRadial} from './radial.js?rev=drift-124';
 import {createSpace} from './space.js?rev=drift-124';
 import {createRibbon} from './ribbon.js?rev=drift-124';
-import {createField} from './field.js?rev=drift-124';
-import {createCurrent} from './tunnel.js?rev=drift-124';
+import {activeTips,createField} from './field.js?rev=drift-127';
+import {createCurrent} from './tunnel.js?rev=drift-127';
 import {DriftAudio} from './audio.js?rev=drift-124';
 import {names,loadSettings,saveSettings,multiplier} from './settings.js?rev=drift-124';
 
@@ -33,9 +33,9 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
  const pressed=new Set(),velocity={vx:0,vy:0},perf={frames:0,sum:0,level:0,good:0,hold:0};
 
  const gesture=createField((px,voice,level,hit)=>{
-  field.animate?.([{borderColor:'#fff4dcaa',boxShadow:'0 0 44px #ffa67744,inset 0 0 34px #ffce9844'},{}],{duration:1200,easing:'ease-out'});
+  if(!light)field.animate?.([{borderColor:'#fff4dcaa',boxShadow:'0 0 44px #ffa67744,inset 0 0 34px #ffce9844'},{}],{duration:1200,easing:'ease-out'});
   audio.contact(px,voice,level,hit,note=>current?.remember(hit,note,audio.engine));
- });
+ },hit=>light?.flash(hit,win.performance.now()));
  const audio=new DriftAudio(settings,changed,engine,timer);
  audio.onSequence=persist;
  const ribbon=createRibbon({audio,$,on,doc,show,persist,blocked:()=>!panel.hidden});
@@ -49,9 +49,23 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
  const bar=$('cameraBar'),action=$('cameraAction'),cameraDismiss=$('cameraDismiss');
  let light=null;
  let cameraError=false,previousState=audio.state;
+ const ordinaryHint='Move through the lights. Hold to gather.';
+ const fingerHint='Brush the lights with your fingertips.';
+ function cameraMode(next){
+  light?.dispose();
+  light=next;
+  field.hidden=!!light;
+  gesture.reset(!light&&audio.playing);
+  if(held!==null)roles.set(held,'ignored');
+  held=fieldType=source=null;
+  shift=false;pressed.clear();velocity.vx=velocity.vy=0;
+  if(audio.state==='idle'||audio.state==='loading'||audio.playing)hint.textContent=light?fingerHint:ordinaryHint;
+  main.setAttribute('aria-describedby',light?'handKeys':'keys');
+  body.classList.toggle('fingerplay',!!light);
+ }
  function cameraState(state,message){
   cameraError=state==='error';
-  if(cameraError||state==='off'){light?.dispose();light=null;}
+  if(light&&(cameraError||state==='off'))cameraMode(null);
   bar.hidden=state==='off';
   body.classList.toggle('camera-visible',!bar.hidden);
   $('cameraInvite').hidden=!bar.hidden;
@@ -60,8 +74,8 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
   $('cameraStatus').textContent=message??'';
  }
  const camera=createCamera({win,doc,notify:cameraState,
-  load:async()=> (await import('./hand-light.js?rev=1')).createHandLight,
-  ready:create=>{light=create(main,win);},
+  load:async()=> (await import('./hand-light.js?rev=2')).createHandLight,
+  ready:create=>{cameraMode(create(main,win));},
   observe:sample=>light.update(sample,bounds,win.performance.now())
  });
  function enableCamera(){
@@ -86,7 +100,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
   listen.textContent=labels[state];
   listen.classList.toggle('quiet',state==='playing'||state==='loading'&&started);
   hint.textContent=state==='error'?audio.notice||'Sound could not load. Try again.':state==='paused'&&audio.notice?audio.notice
-   :state==='paused'?'Paused. The current waits.':state==='suspended'?'Paused while you were away.':'Move through the lights. Hold to gather.';
+   :state==='paused'?'Paused. The current waits.':state==='suspended'?'Paused while you were away.':light?fingerHint:ordinaryHint;
   body.classList.toggle('playing',audio.playing);
   body.classList.toggle('started',started||audio.playing);
   if(wasPlaying&&!audio.playing){
@@ -207,6 +221,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
    radial.move(p.x,p.y);return;
   }
   if(e.pointerType==='mouse'&&space.owner==='mouse'){space.move(p.x,p.y);return;}
+  if(light){pointer=e.pointerType==='mouse'&&!e.buttons?p:null;return;}
   if(role!=='field'){
    if(held!==null||e.pointerType==='touch'||e.buttons||e.isPrimary===false)return;
    if(pickup){
@@ -217,7 +232,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
   switchTo('pointer');move(e);
   pointer=e.pointerType==='mouse'&&!e.buttons?p:null;
  });
- on(main,'pointerenter',e=>{if(e.pointerType==='mouse'&&held===null)gesture.relocate();});
+ on(main,'pointerenter',e=>{if(!light&&e.pointerType==='mouse'&&held===null)gesture.relocate();});
  on(main,'pointerleave',e=>{
   if(e.pointerType==='mouse'){pointer=edgeSince=null;if(!e.relatedTarget&&radial.owner==='mouse')dismiss(true);}
  });
@@ -244,6 +259,10 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
    if(radial.owner==='mouse'){capture(e,'harmony');return;}
    // A press while E shapes the room never starts a gather.
    if(space.owner==='mouse'){capture(e,'effects');return;}
+  }
+  if(light){
+   const play=e.pointerType==='touch'&&[...roles.values()].includes('anchor')&&!body.classList.contains('lost')&&radial.open(id,p.x,p.y,bounds.width,bounds.height);
+   capture(e,play?'harmony':e.pointerType==='touch'?'anchor':'ignored');return;
   }
   if(held!==null){
    const play=e.pointerType==='touch'&&fieldType==='touch'&&!body.classList.contains('lost')&&radial.open(id,p.x,p.y,bounds.width,bounds.height);
@@ -294,8 +313,8 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
     if(!free)velocity.vx=velocity.vy=0;
    }
   }
-  else if(arrows[e.key]){e.preventDefault();pressed.add(e.key);if(space.owner!=='mouse'&&space.owner!=='key')switchTo('key');}
-  else if(e.key==='Shift'&&panel.hidden)shift=true;
+  else if(arrows[e.key]&&(!light||space.owner!==null)){e.preventDefault();pressed.add(e.key);if(space.owner!=='mouse'&&space.owner!=='key')switchTo('key');}
+  else if(e.key==='Shift'&&!light&&panel.hidden)shift=true;
   else if(e.key===' '||e.code==='Space'){e.preventDefault();if(!e.repeat)toggle();}
  });
  on(doc,'keyup',e=>{if((e.key==='h'||e.key==='H'||e.code==='KeyH')&&radial.owner==='mouse')dismiss(false);
@@ -350,7 +369,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
    for(const key of pressed){ix+=arrows[key][0];iy+=arrows[key][1];}
    const [dx,dy]=steer(velocity,ix,iy,dt,Math.min(width,height));
    if(shaping)space.steer(dx,dy);
-   else{x=Math.min(.98,Math.max(.02,x+dx/width));y=Math.min(.98,Math.max(.02,y+dy/height));place();}
+   else if(!light){x=Math.min(.98,Math.max(.02,x+dx/width));y=Math.min(.98,Math.max(.02,y+dy/height));place();}
   }
   // Dwell at the top or bottom edge, never while holding, to ask for the controls.
   const atEdge=pointer&&held===null&&space.owner===null&&(pointer.y<edge.top||pointer.y>height-edge.bottom);
@@ -370,8 +389,8 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
   hand.radial=radial.draw(dt,reduced());
   if(audio.engine.ctx)audio.space.tick(dt);
   const room=audio.engine.ctx?space.draw(dt):null;
+  if(light)hand.tips=activeTips(light.frame(stamp,bounds));
   const motes=current.frame(dt*flow,2*x-1,2*y-1,reduced(),hand,audio.playing?audio.chord():null,now(),audio.playing?audio.harmony.outlook():null,audio.playing?audio.settings.undercurrent/100:0,room);
-  light?.frame(stamp,bounds);
   if(audio.playing)gesture.update(motes,hand,dt,now());
   if(flow)govern(dt,stamp/1000);
  }

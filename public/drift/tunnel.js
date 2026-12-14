@@ -471,7 +471,7 @@ export function createCurrent(canvas,{density=1,travel=1}={}){
    radial.orbit.value.set(keys.x,height-keys.y,keys.r).multiplyScalar(swarm.scale.value);
    radial.energyKeys.value.set(keys.energy);radial.cueKeys.value.set(keys.cue);
   }
-  lens.value.set(fx,height-fy,radius).multiplyScalar(swarm.scale.value);
+  lens.value.set(hand?.tips?-width:fx,height-fy,hand?.tips?1:radius).multiplyScalar(swarm.scale.value);
   if(Math.hypot(x-restX,y-restY)>.018){still=0;restX=x;restY=y;}
   else still+=dt;
   if(t>=restAt&&still>1.4)welcome(x,y);
@@ -514,11 +514,31 @@ export function createCurrent(canvas,{density=1,travel=1}={}){
    project(m,camera,width,height,distance);
    if(m.stage==='distant'&&d<=8.7)m.stage='eligible';
    const active=m.stage==='eligible'&&m.visible;
-   const dx=fx-m.x,dy=fy-m.y,near=active?fade((1.6-Math.hypot(dx,dy)/radius)/.66):0;
+   let dx=fx-m.x,dy=fy-m.y,range=radius;
+   if(hand?.tips){
+    // Choose once from the unbent projection. Never add neighboring pulls.
+    let best=Infinity;
+    range=dx=dy=0;
+    if(active)for(const tip of hand.tips){
+     const a=tip.x-m.x,b=tip.y-m.y,d2=a*a+b*b;
+     if(d2<best){best=d2;dx=a;dy=b;range=tip.r;}
+    }
+   }
+   const gap=Math.hypot(dx,dy);
+   const near=active&&range?fade((1.6-gap/range)/.66):0;
+   // Let the halo swell at the edge without pulling a miss into the pearl.
+   const gain=hand?.tips?Math.min(.09,.45*Math.abs(gap-range)/(gap||1)):.14;
+   const curl=hand?.tips?0:.31;
    const pull=1-Math.exp(-dt*8);
    m.glow+=(near-m.glow)*pull;
-   m.pullX+=((dx-.31*dy)*near*.14-m.pullX)*pull;
-   m.pullY+=((dy+.31*dx)*near*.14-m.pullY)*pull;
+   m.pullX+=((dx-curl*dy)*near*gain-m.pullX)*pull;
+   m.pullY+=((dy+curl*dx)*near*gain-m.pullY)*pull;
+   if(hand?.tips&&active){
+    // Residual easing from an earlier target must not close the last gap.
+    const limit=range?Math.abs(gap-range)*.45:0;
+    const scale=min(1,limit/(Math.hypot(m.pullX,m.pullY)||1));
+    m.pullX*=scale;m.pullY*=scale;
+   }
    if(Math.abs(m.pullX)+Math.abs(m.pullY)>.01){
     // Translate parallel to the image plane at the actual view depth.
     const units=-p.applyMatrix4(camera.matrixWorldInverse).z*2/(height*camera.projectionMatrix.elements[5]);

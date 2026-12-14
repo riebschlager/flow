@@ -124,3 +124,51 @@ for(const event of ['off','pause','pagehide','destroy']){
 }
 assert(!JSON.stringify([...page.storage.data]).includes('camera'));
 console.log('Drift camera lifecycle, frame ownership and two-hand observations passed');
+
+// Drive the mounted input handoff through the real lazy display module.
+const {main,field,canvas}=page;
+main.ownerDocument=doc;
+main.querySelector=()=>canvas;
+let layers=0;
+canvas.after=()=>layers++;
+const videoElement=doc.createElement;
+doc.createElement=tag=>tag!=='canvas'?videoElement(tag):{
+ setAttribute(){},getContext(){return {};},remove(){layers--;}
+};
+const music=createEngine(page),m={id:1,stage:'eligible',visible:true,depth:4,x:500,y:300,voice:0};
+let input;
+const instrument=mount({doc,win,engine:music,timer,storage:page.storage,makeCurrent:()=>({
+ frame(dt,x,y,reduced,hand){input=hand;return [m];},resize(){},welcome(){},dispose(){},interrupt(){},remember(){}
+})});
+for(const failure of [false,true]){
+ click('cameraEnable');const track=grant();await flush();
+ main.dispatch('pointerdown',{pointerType:'touch',pointerId:71,button:0,clientX:500,clientY:300});
+ main.dispatch('keydown',{key:'Shift'});
+ assert.equal(instrument.state.held,71);
+ const tracker=workers.at(-1);
+ await tracker.onmessage({data:{ready:true}});
+ assert.equal(field.hidden,true);
+ assert.equal(instrument.state.held,null);
+ assert.equal(instrument.state.shift,false);
+ main.dispatch('pointerup',{pointerId:71});
+ if(!failure){
+  page.tick();assert.equal(music.contexts,0);
+  await instrument.audio.start();
+ }
+ const n=music.notes.length;
+ m.stage='eligible';m.id++;m.x=500;
+ main.dispatch('pointermove',{pointerType:'mouse',pointerId:1,clientX:900,clientY:300});
+ for(let i=0;i<20;i++)page.tick();
+ assert.deepEqual(input.tips,[]);
+ assert.equal(music.notes.length,n);
+ if(failure)tracker.onerror();else click('cameraAction');
+ assert.equal(layers,0);
+ assert.equal(track.stops,1);
+ assert.equal(field.hidden,false);
+ page.tick();page.tick();
+ assert.equal(music.notes.length,n,'no attack on restoring an occupied field');
+ m.x=580;page.tick();m.x=500;page.tick();
+ assert.equal(music.notes.length,n+1);
+}
+instrument.destroy();
+console.log('Drift camera readiness, silence and ordinary field restoration passed');

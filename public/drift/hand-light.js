@@ -18,7 +18,7 @@ function strand(ctx,nodes,width,bow){
  ctx.stroke();
 }
 
-function draw(ctx,{points,tips,opacity}){
+function draw(ctx,{points,tips,opacity},flashes,now){
  const base=points[0];
  const axis={x:points[17].x-points[5].x,y:points[17].y-points[5].y};
  ctx.globalAlpha=opacity;
@@ -48,6 +48,24 @@ function draw(ctx,{points,tips,opacity}){
   }
   ctx.fillStyle=pearl;
   ctx.fillRect(x-2.35*r,y-2.35*r,4.7*r,4.7*r);
+  const flash=flashes.get(tip.id);
+  if(flash&&flash.path===tip.path&&tip.active){
+   const age=Math.max(0,now-flash.at)/320;
+   ctx.globalAlpha=opacity*flash.light*(1-age)**2;
+   const wash=ctx.createRadialGradient(x,y,0,x,y,2*r);
+   wash.addColorStop(0,'#fffef0');
+   wash.addColorStop(.32,'#ffe4b5ae');
+   wash.addColorStop(.65,'#a3ffe357');
+   wash.addColorStop(1,'#86efff00');
+   ctx.fillStyle=wash;
+   ctx.fillRect(x-2*r,y-2*r,4*r,4*r);
+   const thread=ctx.createLinearGradient(nodes[3].x,nodes[3].y,x,y);
+   thread.addColorStop(0,'#90ffef00');
+   thread.addColorStop(1,'#ffe8ae');
+   ctx.strokeStyle=thread;
+   strand(ctx,[nodes[3],tip],r*.24,0);
+   ctx.globalAlpha=opacity;
+  }
   // A crescent facing the current along the finger, with no closed outline.
   const angle=Math.atan2(y-nodes[3].y,x-nodes[3].x);
   ctx.beginPath();
@@ -64,12 +82,17 @@ export function createHandLight(main,win){
  const ctx=canvas.getContext('2d');
  if(!ctx)throw new Error('Canvas unavailable');
  main.querySelector('canvas').after(canvas);
+ const flashes=new Map();
+ function flash({tip,path,strength},at){
+  flashes.set(tip,{path,at,light:.58+.42*strength});
+ }
  let dirty=false;
  function clear(){
   if(dirty)ctx.clearRect(0,0,canvas.width,canvas.height);
   dirty=false;
  }
  function frame(now,{width,height}){
+  for(const [id,f] of flashes)if(now-f.at>=320)flashes.delete(id);
   const visible=hands.visible(now);
   if(!visible.length){clear();return visible;}
   const scale=Math.min(win.devicePixelRatio||1,2,Math.sqrt(2200000/(width*height)));
@@ -79,9 +102,9 @@ export function createHandLight(main,win){
   clear();
   ctx.setTransform(w/width,0,0,h/height,0,0);
   ctx.globalCompositeOperation='screen';
-  for(const hand of visible)draw(ctx,hand);
+  for(const hand of visible)draw(ctx,hand,flashes,now);
   dirty=true;
   return visible;
  }
- return {update:hands.update,frame,reset(time){hands.reset(time);clear();},dispose(){canvas.remove();}};
+ return {update:hands.update,frame,flash,reset(time){flashes.clear();hands.reset(time);clear();},dispose(){canvas.remove();}};
 }

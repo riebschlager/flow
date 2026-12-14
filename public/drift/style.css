@@ -301,3 +301,7 @@ footer{left:0;right:0;bottom:max(8%,calc(env(safe-area-inset-bottom) + 20px));te
  .camera-visible #back{padding:0 6px;font-size:.875rem}
  .camera-visible #back span{display:none}
 }
+
+.fingerplay .keys>span,.fingerplay .gesture-tip span{display:none}
+.fingerplay .gesture-tip::after{content:"Brush the lights with your fingertips"}
+.fingerplay main:focus-visible{outline:2px solid #bfe9ff88;outline-offset:-3px}
