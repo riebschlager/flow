@@ -13,7 +13,7 @@ const scale=v=>Math.round(bound(v,.5,1.5,1)*20)/20;
 // Phase 6.4 adds the committed effects mix and its pin. An older save adopts its soundscape's own mix.
 export function normalizeSettings(value){
  const key=value?.soundscape,soundscape=typeof key==='string'&&Object.hasOwn(names,key)?key:'stillwater';
- return {...sequence(value),undercurrent:Math.round(bound(value?.undercurrent,0,100,0)),
+ return {...sequence(value),undercurrent:Math.round(bound(value?.undercurrent,0,100,30)),
   soundscape,space:normalizeSpace(value?.space,soundscape),spacePinned:value?.spacePinned===true,bpm:Math.round(bound(value?.bpm,40,120,64)),
   volume:Math.round(bound(value?.volume,0,100,DEFAULT_MASTER_VOLUME)),density:scale(value?.density),travel:scale(value?.travel),
   motion:motions.includes(value?.motion)?value.motion:'system',

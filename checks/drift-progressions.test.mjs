@@ -39,7 +39,7 @@ for(const bad of [undefined,'','Bb13','hello','Am7x',null,3]){
 }
 for(const bad of [custom.slice(1),[...custom,'G'],Array(4)])assert.equal(sequence({progression:'custom',custom:bad}).progression,'weightless');
 
-const page=createPage(),engine=createEngine(page),a=new DriftAudio({bpm:60,timing:'quantized'},()=>{},engine,page.timer);
+const page=createPage(),engine=createEngine(page),a=new DriftAudio({bpm:60,timing:'quantized',undercurrent:0},()=>{},engine,page.timer);
 const h=a.harmony,bed=h.bed;
 a.onSequence=()=>saveSettings(a.settings,page.storage);
 await a.start();
@@ -71,18 +71,13 @@ for(const id of Object.keys(progressions)){
  assert.deepEqual(h.chords,progressions[id]);assert.deepEqual(a.settings.custom,custom);
  for(const symbol of progressions[id]){assert.equal(a.chord(),symbol);advance(4000);}
 }
-const param=()=>({cancelScheduledValues(){},setTargetAtTime(v){this.target=v;}});
-let started=0;
-const node=()=>({gain:param(),pan:param(),connect(){},disconnect(){}});
-Object.assign(engine.ctx,{createGain:node,createStereoPanner:node,createPeriodicWave:()=>({}),
- createOscillator:()=>({...node(),frequency:param(),detune:param(),setPeriodicWave(){},start(){started++;},stop(t){this.stopAt=t;}})});
 function settle(ms){
  advance(ms);
  for(const part of bed.tails)if(part.end<=engine.ctx.currentTime)part.sources[0].onended();
 }
 h.choose({...a.settings,progression:'weightless'});a.configure({undercurrent:85});h.tick();
-const first=new Map(bed.live),count=started;
-h.press(0);advance(60000);assert.equal(started,count);assert.equal(h.outlook().held,true);
+const first=new Map(bed.live),count=engine.oscillators;
+h.press(0);advance(60000);assert.equal(engine.oscillators,count);assert.equal(h.outlook().held,true);
 h.release();advance(1000);
 assert.equal(a.chord(),'A');assert.equal(first.get(61),bed.live.get(61));assert.ok(bed.live.has(61));
 assert.ok(bed.tails.size);settle(3000);assert.equal(bed.tails.size,0);

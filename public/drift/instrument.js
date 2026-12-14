@@ -1,11 +1,11 @@
 import {createCamera} from './camera.js?rev=2';
 import {createRadial} from './radial.js?rev=drift-124';
-import {createSpace} from './space.js?rev=drift-124';
+import {createSpace} from './space.js?rev=drift-129';
 import {createRibbon} from './ribbon.js?rev=drift-124';
 import {activeTips,createField} from './field.js?rev=drift-127';
 import {createCurrent} from './tunnel.js?rev=drift-127';
-import {DriftAudio} from './audio.js?rev=drift-124';
-import {names,loadSettings,saveSettings,multiplier} from './settings.js?rev=drift-124';
+import {DriftAudio} from './audio.js?rev=drift-129';
+import {names,loadSettings,saveSettings,multiplier} from './settings.js?rev=drift-129';
 
 const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
 const controls='a,button,input,select,textarea,summary,label,[contenteditable],#panel,#spacePad';

@@ -1,5 +1,5 @@
 import {AmbientAudio,soundscapes,parseChord,pitchForPosition} from '../music.js?rev=chaos-86';
-import {normalizeSettings,names,settingsKey} from './settings.js?rev=drift-124';
+import {normalizeSettings,names,settingsKey} from './settings.js?rev=drift-129';
 
 import {Harmony} from './harmony.js?rev=drift-124';
 import {Space,home} from './effects.js?rev=drift-124';

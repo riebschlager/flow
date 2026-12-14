@@ -14,6 +14,8 @@ page.listen.dispatch('click');await settle();
 assert.equal(drift.audio.state,'playing');
 for(let i=0;i<192;i++){page.tick();await settle();}
 assert.equal(played().length,1,'the welcome arc reaches the resting field');
+assert.equal(drift.audio.settings.undercurrent,30);
+assert.ok(drift.audio.harmony.bed.live.size>0);
 const first=played()[0];
 const motes=drift.current.motes,{width,height}={width:1000,height:600};
 const target=motes.find(m=>m.visible&&m.depth>3.5&&m.depth<8&&motes.every(other=>other===m||!other.visible||Math.hypot(m.x-other.x,m.y-other.y)>90));

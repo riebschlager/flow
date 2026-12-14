@@ -97,6 +97,14 @@ export function createPage({width=1000,height=600,reduced=false,webgl=false}={})
   get clock(){return clock;},set clock(v){clock=v;}};
 }
 
+export function mockUndercurrent(engine){
+ const param=()=>({cancelScheduledValues(){},setTargetAtTime(v){this.target=v;}});
+ engine.oscillators=0;
+ const node=()=>({gain:param(),pan:param(),connect(){},disconnect(){}});
+ Object.assign(engine.ctx,{createGain:node,createStereoPanner:node,createPeriodicWave:()=>({}),
+  createOscillator:()=>({...node(),frequency:param(),detune:param(),setPeriodicWave(){},start(){engine.oscillators++;},stop(t){this.stopAt=t;}})});
+}
+
 // AmbientAudio's surface as Drift uses it. Context time follows the page clock unless suspended.
 export function createEngine(page,{fail=new Set(),slow=new Map()}={}){
  const engine={loaded:new Set(),notes:[],loads:[],playing:false,volume:.7,reverb:.65,delay:.35,bpm:56,updates:0,cancels:0,contexts:0,
@@ -107,6 +115,7 @@ export function createEngine(page,{fail=new Set(),slow=new Map()}={}){
      async suspend(){frozen=this.currentTime;this.state='suspended';},
      async resume(){if(engine.refuse&&autoplay)throw new DOMException('Press Play to listen.','NotAllowedError');if(frozen!==null){offset=page.clock-frozen*1000;frozen=null;}this.state='running';},
      async close(){this.state='closed';engine.closed=true;},addEventListener(type,fn){handlers.push(fn);},fire(state){this.state=state;handlers.forEach(fn=>fn());}};
+    mockUndercurrent(engine);
     return;}
    if(this.refuse&&autoplay)throw new DOMException('Press Play to listen.','NotAllowedError');
    await this.ctx.resume();

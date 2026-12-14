@@ -1,6 +1,6 @@
 import {divisions,home} from './effects.js?rev=drift-124';
 import {echoReadout} from '../timing.js?rev=gestures-32-echo52';
-import {names} from './settings.js?rev=drift-124';
+import {names} from './settings.js?rev=drift-129';
 
 const clamp=(v,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v));
 const fract=v=>v-Math.floor(v);
