@@ -8,6 +8,16 @@ const bound=(v,min,max,fallback)=>Number.isFinite(v)?Math.min(max,Math.max(min,v
 // Let the master settle (time constant 80 ms) before WebAudioFont silences queued envelopes.
 export const release=.6;
 
+// Preserve small signals exactly. Round the loudest stereo peaks on this
+// instance's existing output guard, leaving room for reconstruction/encoding.
+function driftGuard(){
+ const size=4097;
+ return Float32Array.from({length:size},(_,i)=>{
+  const x=2*i/(size-1)-1,magnitude=Math.abs(x);
+  return magnitude<=.55?x:Math.sign(x)*(.55+.16*Math.tanh((magnitude-.55)/.16));
+ });
+}
+
 // Open the third above the fifth or seventh, keeping the root in the middle register.
 export function voicing(chord){
  const tones=parseChord(chord);
@@ -117,6 +127,7 @@ export class DriftAudio{
   const ctx=this.engine.ctx;
   if(!ctx?.addEventListener||this.watched===ctx)return;
   this.watched=ctx;
+  if(this.engine.output?.guard)this.engine.output.guard.curve=driftGuard();
   ctx.addEventListener('statechange',()=>{if(this.playing&&ctx.state!=='running')this.pause('suspended');});
  }
  async contact(x,color,level=.72,hit,emit){

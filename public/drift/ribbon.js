@@ -4,6 +4,8 @@ export function createRibbon({audio,$,on,doc,show,persist,blocked}){
  const h=audio.harmony,root=$('ribbon'),pads=$('pads'),timing=$('timing'),pin=$('pin'),advance=$('advance');
  const browser=$('harmony')&&createBrowser({audio,$,doc,on,show,persist});
  const buttons=h.chords.map((_,i)=>$('pad'+i));
+ // A pointer ID, a keyboard token or the radial hand's register callback.
+ // A single owner prevents an unrelated lift from releasing a newer chord.
  let owner=null,slot=null,register=0,keyboard=0,over=false,last='';
  function sync(){
   const s=audio.settings;
@@ -88,10 +90,11 @@ export function createRibbon({audio,$,on,doc,show,persist,blocked}){
    if(!e.repeat){
     keyboard=Math.max(-1,Math.min(1,keyboard+(key===']'?1:-1)));
     if(typeof owner==='string')bend(keyboard);
+    if(typeof owner==='function')owner(keyboard);
    }
   }else if(/^[1-4]$/.test(key)||i>=0&&(key===' '||key==='Enter')){
    e.preventDefault();
-   if(e.repeat||typeof owner==='number')return;
+   if(e.repeat||owner!==null&&typeof owner!=='string')return;
    if(/^[1-4]$/.test(key))strike(key,+key-1,keyboard);
    else strike('button',i,keyboard);
   }
@@ -99,6 +102,14 @@ export function createRibbon({audio,$,on,doc,show,persist,blocked}){
  on(doc,'keyup',e=>{
   if(owner===digit(e)||owner==='button'&&(e.key===' '||e.key==='Enter'))lift();
  });
- return {sync,draw,browser,cancel(){lift(true);over=false;},get touching(){return typeof owner==='number';},
-  engaged:()=>browser?.open||!audio.settings.pinned&&(owner!==null||over||root.contains(doc.activeElement)&&doc.activeElement.matches(':focus-visible'))};
+ return {sync,draw,browser,
+  top:()=>root.getBoundingClientRect().top||Infinity,
+  reserve(onBend){
+   if(owner!==null||browser?.open)return false;
+   owner=onBend;return true;
+  },
+  unreserve(){if(typeof owner==='function')owner=null;},
+  get register(){return keyboard;},
+  cancel(){lift(true);over=false;},get touching(){return typeof owner==='number';},
+  engaged:()=>browser?.open||!audio.settings.pinned&&(owner!==null&&typeof owner!=='function'||over||root.contains(doc.activeElement)&&doc.activeElement.matches(':focus-visible'))};
 }

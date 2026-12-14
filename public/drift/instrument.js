@@ -1,7 +1,8 @@
-import {createRibbon} from './ribbon.js?rev=drift-122';
+import {createRadial} from './radial.js?rev=drift-123';
+import {createRibbon} from './ribbon.js?rev=drift-123';
 import {createField} from './field.js?rev=drift-122';
-import {createCurrent} from './tunnel.js?rev=drift-122';
-import {DriftAudio} from './audio.js?rev=drift-122';
+import {createCurrent} from './tunnel.js?rev=drift-123';
+import {DriftAudio} from './audio.js?rev=drift-123';
 import {names,loadSettings,saveSettings,multiplier} from './settings.js?rev=drift-122';
 
 const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
@@ -26,7 +27,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
  const life=new AbortController(),on=(target,type,fn,options={})=>target?.addEventListener(type,fn,{...options,signal:life.signal});
  const settings=loadSettings(storage);
  let x=.5,y=.5,last=0,started=false,current=null,bounds={left:0,top:0,width:win.innerWidth,height:win.innerHeight};
- let raf=0,flow=1,settled=false,destroyed=false,held=null,swallow=null,shift=false,source=null,hover=false,edgeSince=null,pointer=null,hideAt=0,wasPlaying=false;
+ let raf=0,flow=1,settled=false,destroyed=false,held=null,shift=false,source=null,hover=false,edgeSince=null,pointer=null,hideAt=0,wasPlaying=false;
  const pressed=new Set(),velocity={vx:0,vy:0},perf={frames:0,sum:0,level:0,good:0,hold:0};
 
  const gesture=createField((px,voice,level,hit)=>{
@@ -36,6 +37,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
  const audio=new DriftAudio(settings,changed,engine,timer);
  audio.onSequence=persist;
  const ribbon=createRibbon({audio,$,on,doc,show,persist,blocked:()=>!panel.hidden});
+ const radial=createRadial({audio,ribbon,root:$('radial'),body,back:$('back'),settings:settingsButton,listen});
  const reduced=()=>audio.settings.motion==='reduce'||audio.settings.motion==='system'&&system.matches;
  const now=()=>audio.engine.ctx?.currentTime??0;
 
@@ -131,54 +133,117 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
  // ── Field input ──
  function place(){field.style.left=x*100+'%';field.style.top=y*100+'%';}
  place();
- function release(){ribbon.cancel();held=null;shift=false;pressed.clear();velocity.vx=velocity.vy=0;}
+ // Capture locks the role selected on down. Controls (including future
+ // effects handles) own their own presses outside main.
+ const roles=new Map();
+ let fieldType=null,mouse=null,pickup=null;
+ function capture(e,role){
+  roles.set(e.pointerId,role);
+  try{main.setPointerCapture?.(e.pointerId);}catch{}
+ }
+ function dismiss(cancel){
+  if(radial.owner==='mouse'){
+   pickup=mouse;pointer=edgeSince=null;
+  }
+  if(typeof radial.owner==='number')roles.set(radial.owner,'ignored');
+  radial.close(cancel);
+ }
+ function release(){
+  dismiss(true);ribbon.cancel();roles.clear();held=fieldType=null;
+  pointer=edgeSince=null;shift=false;pressed.clear();velocity.vx=velocity.vy=0;
+  gesture.relocate();
+ }
  function switchTo(kind){if(source!==kind){source=kind;gesture.relocate();}}
  function move(e){
   x=Math.min(1,Math.max(0,(e.clientX-bounds.left)/bounds.width));y=Math.min(1,Math.max(0,(e.clientY-bounds.top)/bounds.height));place();
  }
+ function local(e){return {x:e.clientX-bounds.left,y:e.clientY-bounds.top};}
  on(main,'pointermove',e=>{
   hover=false;
-  if((e.isPrimary===false&&held!==e.pointerId)||swallow===e.pointerId)return;
-  if(e.pointerType==='touch'&&held!==e.pointerId)return;
+  const id=e.pointerId,role=roles.get(id),p=local(e);
+  if(e.pointerType==='mouse')mouse=p;
+  if(role==='ignored')return;
+  if(id===radial.owner||e.pointerType==='mouse'&&radial.owner==='mouse'){
+   radial.move(p.x,p.y);return;
+  }
+  if(role!=='field'){
+   if(held!==null||e.pointerType==='touch'||e.buttons||e.isPrimary===false)return;
+   if(pickup){
+    if(Math.hypot(p.x-pickup.x,p.y-pickup.y)<8)return;
+    gesture.relocate();pickup=null;
+   }
+  }
   switchTo('pointer');move(e);
-  pointer=e.pointerType==='mouse'&&!e.buttons?{x:e.clientX-bounds.left,y:e.clientY-bounds.top}:null;
+  pointer=e.pointerType==='mouse'&&!e.buttons?p:null;
  });
- on(main,'pointerenter',e=>{if(e.pointerType==='mouse')gesture.relocate();});
- on(main,'pointerleave',()=>{pointer=null;edgeSince=null;});
+ on(main,'pointerenter',e=>{if(e.pointerType==='mouse'&&held===null)gesture.relocate();});
+ on(main,'pointerleave',e=>{
+  if(e.pointerType==='mouse'){pointer=edgeSince=null;if(!e.relatedTarget&&radial.owner==='mouse')dismiss(true);}
+ });
+ // Hover has no pointer capture. Keep H continuous over visible controls,
+ // but let an actual press there end performance before the control acts.
+ on(doc,'pointermove',e=>{
+  if(e.pointerType!=='mouse'||main.contains(e.target)||e.buttons)return;
+  mouse=local(e);
+  if(radial.owner==='mouse')radial.move(mouse.x,mouse.y);
+ });
+ on(doc,'pointerdown',e=>{
+  if(e.pointerType==='mouse'&&!main.contains(e.target)&&radial.owner==='mouse')dismiss(false);
+ },{capture:true});
  on(main,'pointerdown',e=>{
-  if(e.isPrimary===false&&(!ribbon.touching||held!==null))return;
-  // An outside press closes the panel. It never also plays, moves or gathers.
-  if(ribbon.browser?.open){swallow=e.pointerId;ribbon.browser.close();gesture.relocate();return;}
-  if(!panel.hidden){swallow=e.pointerId;closePanel(false);gesture.relocate();return;}
-  if(e.button!==0)return;
-  if(e.pointerType!=='mouse')gesture.relocate();
-  source='pointer';held=e.pointerId;
-  try{main.setPointerCapture?.(held);}catch{}
-  move(e);
+  if(e.button!==0||roles.has(e.pointerId))return;
+  const id=e.pointerId,p=local(e);
+  if(ribbon.browser?.open||!panel.hidden){
+   capture(e,'ignored');ribbon.browser?.close();closePanel(false);gesture.relocate();return;
+  }
+  if(e.pointerType==='mouse'){
+   mouse=p;
+   if(radial.owner==='mouse'){capture(e,'harmony');return;}
+  }
+  if(held!==null){
+   const play=e.pointerType==='touch'&&fieldType==='touch'&&!body.classList.contains('lost')&&radial.open(id,p.x,p.y,bounds.width,bounds.height);
+   capture(e,play?'harmony':'ignored');return;
+  }
+  if(e.isPrimary===false&&!ribbon.touching&&radial.owner===null){capture(e,'ignored');return;}
+  if(e.pointerType!=='mouse'||pickup||source!=='pointer')gesture.relocate();
+  pickup=pointer=edgeSince=null;source='pointer';held=id;fieldType=e.pointerType;
+  capture(e,'field');move(e);
  });
- const lift=e=>{
-  if(swallow===e.pointerId){swallow=null;gesture.relocate();}
-  if(held===e.pointerId)held=null;
-  if(e.type==='pointercancel')gesture.relocate();
- };
- for(const type of ['pointerup','pointercancel','lostpointercapture'])on(main,type,lift);
+ function lift(e){
+  const id=e.pointerId,role=roles.get(id);
+  if(!role)return;
+  const cancel=e.type!=='pointerup';
+  if(id===radial.owner||role==='harmony'&&radial.owner==='mouse'&&cancel)dismiss(cancel);
+  if(id===held){held=fieldType=null;if(cancel)gesture.relocate();}
+  if(role==='ignored'&&held===null)gesture.relocate();
+  roles.delete(id);
+ }
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])on(doc,type,lift);
  on(main,'contextmenu',e=>e.preventDefault());
-
+ on($('browse'),'click',()=>dismiss(true),{capture:true});
  // ── Keyboard ──
  on(doc,'keydown',e=>{
   if(e.key==='Escape'){
-   if(!panel.hidden){e.preventDefault();closePanel(true);}
+   if(radial.owner!==null){e.preventDefault();dismiss(true);}
+   else if(!panel.hidden){e.preventDefault();closePanel(true);}
    else if(body.classList.contains('receded')){e.preventDefault();show();}
    return;
   }
   if(e.metaKey||e.ctrlKey||e.altKey||e.target?.closest?.(controls))return;
-  if(arrows[e.key]){e.preventDefault();pressed.add(e.key);switchTo('key');}
+  if(e.key==='h'||e.key==='H'){
+   if(e.repeat||!panel.hidden||fieldType==='mouse'||[...roles.values()].includes('harmony')||body.classList.contains('lost'))return;
+   const p=mouse??{x:x*bounds.width,y:y*bounds.height};
+   if(radial.open('mouse',p.x,p.y,bounds.width,bounds.height)){
+    pointer=edgeSince=null;e.preventDefault();
+   }
+  }
+  else if(arrows[e.key]){e.preventDefault();pressed.add(e.key);switchTo('key');}
   else if(e.key==='Shift'&&panel.hidden)shift=true;
   else if(e.key===' '||e.code==='Space'){e.preventDefault();if(!e.repeat)toggle();}
  });
- on(doc,'keyup',e=>{pressed.delete(e.key);if(e.key==='Shift')shift=false;});
+ on(doc,'keyup',e=>{if((e.key==='h'||e.key==='H'||e.code==='KeyH')&&radial.owner==='mouse')dismiss(false);pressed.delete(e.key);if(e.key==='Shift')shift=false;});
  // Never leave a gesture held while the window or the tab is elsewhere.
- on(win,'blur',()=>{release();gesture.relocate();});
+ on(win,'blur',release);
 
  // ── Lifecycle ──
  function loop(){if(!raf&&!destroyed&&!doc.hidden){last=0;raf=win.requestAnimationFrame(frame);}}
@@ -188,8 +253,12 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
  on(doc,'visibilitychange',()=>doc.hidden?away():back());
  on(win,'pagehide',e=>e.persisted?away():destroy());
  on(win,'pageshow',e=>{if(e.persisted)back();});
- function resize(){
+ function resize(e){
+  const previous=bounds;
   bounds=main.getBoundingClientRect?.()??{left:0,top:0,width:win.innerWidth,height:win.innerHeight};
+  if(e?.type==='orientationchange'||bounds.width!==previous.width||bounds.height!==previous.height){
+   release();mouse=null;
+  }
   // Coordinates changed under the hand. Start a fresh path instead of sweeping across.
   gesture.relocate();current?.resize(bounds.width,bounds.height);
  }
@@ -232,6 +301,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
   else if(stamp/1000-edgeSince>edge.dwell&&body.classList.contains('receded'))show();
   if(audio.playing&&hideAt&&timerNow()>=hideAt){hideAt=0;conceal();}
   const gathering=(held!==null||shift)&&panel.hidden;
+  field.classList.toggle('resting',radial.owner==='mouse'&&!gathering&&!pressed.size);
   const hand=gesture.position(x,y,width,height,gathering,dt);
   field.style.width=field.style.height=2*hand.r+'px';
   // Before the first note the current runs freely. Pause lets it come gently to rest.
@@ -239,6 +309,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
   flow+=(goal-flow)*(1-Math.exp(-dt/.35));
   if(!goal&&flow<.003)flow=0;
   if(audio.playing){audio.harmony.tick();ribbon.draw();}
+  hand.radial=radial.draw(dt,reduced());
   const motes=current.frame(dt*flow,2*x-1,2*y-1,reduced(),hand,audio.playing?audio.chord():null,now(),audio.playing?audio.harmony.outlook():null,audio.playing?audio.settings.undercurrent/100:0);
   if(audio.playing)gesture.update(motes,hand,dt,now());
   if(flow)govern(dt,stamp/1000);
@@ -251,7 +322,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
  changed('idle');wasPlaying=false;
  try{
   current=makeCurrent(doc.querySelector('canvas'),audio.settings);
-  on(doc.querySelector('canvas'),'webglcontextlost',e=>{e.preventDefault();body.classList.add('lost');});
+  on(doc.querySelector('canvas'),'webglcontextlost',e=>{e.preventDefault();release();body.classList.add('lost');});
   on(doc.querySelector('canvas'),'webglcontextrestored',()=>body.classList.remove('lost'));
   resize();loop();
  }catch(error){
@@ -259,5 +330,5 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
   hint.textContent='Drift needs WebGL 2 to draw the current. Turn on hardware acceleration, try another browser, or return to Flow.';
  }
  return {audio,get current(){return current;},destroy,
-  get state(){return {x,y,held,shift,source,flow,raf,started,receded:body.classList.contains('receded'),panel:!panel.hidden,quality:qualities[perf.level],destroyed};}};
+  get state(){return {radial:radial.owner,x,y,held,shift,source,flow,raf,started,receded:body.classList.contains('receded'),panel:!panel.hidden,quality:qualities[perf.level],destroyed};}};
 }

@@ -181,3 +181,26 @@ footer{left:0;right:0;bottom:max(8%,calc(env(safe-area-inset-bottom) + 20px));te
 @media(max-height:500px) and (max-width:780px){
  body:has(#browse[aria-expanded=true]) header{visibility:hidden}
 }
+
+.gesture-tip{position:absolute;bottom:100%;left:0;width:100%;margin:0 0 10px;text-align:center;color:#dfedff;font-size:.8125rem;text-shadow:0 1px 6px #020717,0 0 14px #020717}
+.gesture-tip span+span,.receded .gesture-tip,.performing .gesture-tip,#ribbon:has(#browse[aria-expanded=true]) .gesture-tip{display:none}
+@media(hover:none){.gesture-tip span:first-child{display:none}.gesture-tip span+span{display:inline}}
+#radial{position:absolute;opacity:0;transition:opacity .55s}
+.performing #radial{opacity:1;transition-duration:.12s}
+#radial span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:clamp(1rem,2.6vmin,1.35rem);color:#dfebff;text-shadow:0 1px 4px #020515,0 0 12px #000,0 0 23px #030719;transition:color .2s,text-shadow .3s}
+#radial span:nth-child(1){bottom:var(--reach);transform:translate(-50%,50%)}
+#radial span:nth-child(2){left:var(--reach)}
+#radial span:nth-child(3){top:var(--reach)}
+#radial span:nth-child(4){left:calc(-1 * var(--reach))}
+#radial .current{color:#bbfff4}
+#radial .current:after{content:'';position:absolute;top:110%;left:10%;right:10%;height:2px;background:linear-gradient(90deg,transparent,#affff3,transparent)}
+#radial .sounding{color:white;text-shadow:0 1px 4px #020515,0 0 8px #6efff4,0 0 19px #6efff4}
+#radial .waiting{color:#ffdaaf}
+#radial i{position:absolute;margin:-3px;width:6px;height:6px;background:white;box-shadow:0 0 12px 3px #95f9ffb0;border-radius:50%}
+#radial.touch i{display:none}
+.performing #ribbon:not(.pinned):not(:focus-within){opacity:0;pointer-events:none;transition-duration:.25s}
+#field{transition:opacity .24s}
+#field.resting{opacity:.18}
+/* A faint continuous reflection behind gaps at the far end of the mesh. */
+#radial:before{content:'';position:absolute;inset:calc(-1 * var(--reach));background:radial-gradient(circle closest-side,transparent 58%,#b9dfff19 72%,#c7ecff38 73%,#b9dfff19 74%,transparent 90%);mask-image:repeating-conic-gradient(#000,transparent 36deg,transparent 54deg,#000 90deg)}
+#radial .waiting:before{content:'';position:absolute;bottom:110%;left:0;right:0;height:2px;background:#ffdaaf;transform:scaleX(var(--cue))}

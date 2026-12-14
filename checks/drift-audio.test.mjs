@@ -1,16 +1,26 @@
 import assert from 'node:assert/strict';
 import {DriftAudio,normalizeSettings,release} from '../public/drift/audio.js';
 import {soundscapes,pitchForPosition} from '../public/music.js';
-const notes=[],loads=[],ctx={currentTime:100,state:'running',suspended:0,async suspend(){this.suspended++;},async resume(){}};
+const notes=[],loads=[],ctx={addEventListener(){},currentTime:100,state:'running',suspended:0,async suspend(){this.suspended++;},async resume(){}};
 let unblock,pendingTimer=null;
 const timer={setTimeout(fn,ms){pendingTimer={fn,ms};return pendingTimer;},clearTimeout(t){if(t===pendingTimer)pendingTimer=null;}};
 const flush=()=>{const t=pendingTimer;pendingTimer=null;t?.fn();};
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 const engine={ctx,cancels:0,initialize:async()=>{},update(){},setPlaying(on){this.playing=on;if(!on)this.cancels++;},load(key){loads.push(key);},note(...args){notes.push(args);}};
+engine.output={guard:{},makeup:{gain:{setTargetAtTime(){}}}};
 const audio=new DriftAudio(null,()=>{},engine,timer);
 assert.deepEqual(normalizeSettings({soundscape:'constructor',volume:null,bpm:'bad'}),{soundscape:'stillwater',volume:70,bpm:64,density:1,travel:1,motion:'system',auto:true,timing:'free',pinned:false,progression:'weightless',custom:['Dmaj7','A','Bm7','Gmaj7'],transpose:0,undercurrent:0});
 await audio.contact(.5,0);assert.equal(notes.length,0);
 await audio.start();
+const curve=engine.output.guard.curve;
+assert.equal(curve.length,4097);
+for(let i=0;i<curve.length;i++){
+ const x=i/2048-1;
+ if(Math.abs(x)<=.55)assert.equal(curve[i],x);
+ assert.ok(Math.abs(curve[i])<=.71&&curve[i]===-curve[4096-i]);
+ if(i)assert.ok(curve[i]>=curve[i-1]);
+}
+
 assert.deepEqual(loads,soundscapes.stillwater.voices);
 assert.deepEqual([engine.volume,engine.reverb,engine.delay],[.7,.65,.35]);
 ctx.currentTime=103.749;assert.equal(audio.chord(),'Dmaj7');

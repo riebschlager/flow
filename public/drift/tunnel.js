@@ -80,9 +80,9 @@ varying vec3 eye,surface;
 varying vec2 st;
 vec2 noise2d(vec2 p){return texture2D(flow,p).rg-.5;}
 `;
-function walls(geometry,time,lens,chamber,horizon,traces,traceCount){
+function walls(geometry,time,lens,chamber,horizon,traces,traceCount,radial){
  const mesh=new T.Mesh(geometry,new T.ShaderMaterial({
-  uniforms:{t:time,lens,chamber,horizon,traceCount,fronts:{value:traces.fronts},colors:{value:traces.colors},flow:{value:noiseMap()}},side:T.DoubleSide,
+  uniforms:{...radial,t:time,lens,chamber,horizon,traceCount,fronts:{value:traces.fronts},colors:{value:traces.colors},flow:{value:noiseMap()}},side:T.DoubleSide,
   vertexShader:common+`
    uniform int traceCount;
    uniform vec4 fronts[${capacity}],colors[${capacity}];
@@ -124,7 +124,9 @@ function walls(geometry,time,lens,chamber,horizon,traces,traceCount){
     gl_Position=projectionMatrix*view;
    }`,
   fragmentShader:common+`
-   uniform vec3 lens,horizon;
+   uniform vec3 lens,horizon,orbit;
+   uniform vec4 energyKeys,cueKeys;
+   uniform float reveal,pull;
    float silk(float x,float w){return w/(w+x*x);}
    void main(){
     float d=length(eye);
@@ -134,6 +136,8 @@ function walls(geometry,time,lens,chamber,horizon,traces,traceCount){
     vec2 hand=(gl_FragCoord.xy-lens.xy)/lens.z;
     float wake=1.-smoothstep(.04,2.56,dot(hand,hand));
     p+=.008*wake*(hand+.29*vec2(-hand.y,hand.x));
+    vec2 reach=(gl_FragCoord.xy-orbit.xy)/orbit.z;
+    if(pull>0.)p+=.012*pull*reach*(1.-smoothstep(.1,2.1,dot(reach,reach)));
     vec2 a=noise2d(p);
     vec2 b=noise2d(p*vec2(3.,1.65)+.31*a-vec2(.015*t,.003*t));
     vec2 c=noise2d(p*vec2(8.,4.3)+.58*b+.39*a+.009*t);
@@ -175,6 +179,24 @@ function walls(geometry,time,lens,chamber,horizon,traces,traceCount){
     color=mix(color,mist,smoothstep(8.,33.,d)*.94);
     color=mix(color,vec3(.067,.239,.333),smoothstep(18.,36.,d));
     color*=.76+.24*smoothstep(.48,.93,eye.z/d);
+    // Four caustics break up in the same folds as the wall. Keep the
+    // angular gaps soft, letting the brighter inner reflection trail a hand.
+    if(reveal>0. && dot(reach,reach)<2.56){
+     float radius=length(reach);
+     vec4 axes=vec4(reach.y,reach.x,-reach.y,-reach.x)/max(.001,radius);
+     vec4 lobes=smoothstep(vec4(.73),vec4(1.),axes);
+     float arc=dot(lobes,vec4(1.));
+     float key=dot(lobes,energyKeys),cue=dot(lobes,cueKeys);
+     float u=radius-.73+.057*glass.x+.035*b.y+.018*under.x;
+     float hair=silk(u,.00018)+.34*silk(u+.026+.106*a.x,.000075);
+     float glow=silk(u,.017)*(.68+.53*glass.y+.22*c.x);
+     vec3 ice=mix(vec3(.43,.68,1.),vec3(.55,1.,.92),key);
+     vec3 ray=ice*(arc*.41+key*.48)*(hair*.76+glow*.53);
+     ray+=vec3(.64,1.,.94)*key*silk(u+.113+.09*b.x,.00032)*(.56+glass.y);
+     ray+=vec3(1.,.64,.31)*cue*(silk(u-.11+.045*b.y,.00045)+glow);
+     color+=reveal*(ray*(1.-smoothstep(1.15,1.6,radius))+
+       vec3(.25,.44,.53)*silk(radius-.20,.00023)*.38);
+    }
     gl_FragColor=vec4(color,1.);
    }`
  }));
@@ -313,10 +335,11 @@ export function createCurrent(canvas,{density=1,travel=1}={}){
   const event=traces.add(hit,note,engine);
   if(hit.id===hit.m.id)hit.m.event=event;
  }
+ const radial={orbit:{value:new V(0,0,1)},energyKeys:{value:new Float32Array(4)},cueKeys:{value:new Float32Array(4)},reveal:{value:0},pull:{value:0}};
  const swarm=lights(time),{positions,style,focus}=swarm,lens={value:new V(0,0,1)};
  if(renderer){
   renderer.setClearColor(0x113d55);
-  scene.add(walls(path.geometry,wallTime,lens,chamber,horizon,traces,traceCount),swarm.points);
+  scene.add(walls(path.geometry,wallTime,lens,chamber,horizon,traces,traceCount,radial),swarm.points);
   canvas.addEventListener('webglcontextlost',lose);canvas.addEventListener('webglcontextrestored',restore);
  }
  // Three.js rebuilds programs and uploads on restore. Hold the picture until then.
@@ -416,6 +439,13 @@ export function createCurrent(canvas,{density=1,travel=1}={}){
   camera.quaternion.copy(view);camera.rotateZ(-px*.025);
   camera.updateMatrixWorld();
   const fx=hand?.x??(1+x)*width/2,fy=hand?.y??(1+y)*height/2,radius=hand?.r??min(width,height)*.07;
+  const keys=hand?.radial;
+  radial.reveal.value=keys?.opacity??0;
+  radial.pull.value=keys&&!keys.calm?keys.opacity:0;
+  if(keys){
+   radial.orbit.value.set(keys.x,height-keys.y,keys.r).multiplyScalar(swarm.scale.value);
+   radial.energyKeys.value.set(keys.energy);radial.cueKeys.value.set(keys.cue);
+  }
   lens.value.set(fx,height-fy,radius).multiplyScalar(swarm.scale.value);
   if(Math.hypot(x-restX,y-restY)>.018){still=0;restX=x;restY=y;}
   else still+=dt;
