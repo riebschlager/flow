@@ -15,7 +15,7 @@ const errors={
  OverconstrainedError:'Camera unavailable'
 };
 
-export function createCamera({win,doc,notify}){
+export function createCamera({win,doc,notify,load,ready,observe}){
  let session=null,latest=null;
  function stop(message){
   const s=session;
@@ -86,11 +86,22 @@ export function createCamera({win,doc,notify}){
      fail('Camera frame failed');
     }
    }
-   worker.onmessage=({data})=>{
+   worker.onmessage=async({data})=>{
     if(!live())return;
     if(data.error)return fail(data.error);
-    if(data.ready){watch(10000);return schedule();}
+    if(data.ready){
+     try{
+      if(load){
+       const create=await load();
+       if(!live())return;
+       ready(create);
+      }
+     }catch{return fail('Hand display failed');}
+     watch(10000);
+     return schedule();
+    }
     latest=observation(data);
+    observe?.(latest);
     watch(5000);
     if(count!==latest.hands.length){
      count=latest.hands.length;

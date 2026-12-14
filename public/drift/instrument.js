@@ -1,4 +1,4 @@
-import {createCamera} from './camera.js?rev=1';
+import {createCamera} from './camera.js?rev=2';
 import {createRadial} from './radial.js?rev=drift-124';
 import {createSpace} from './space.js?rev=drift-124';
 import {createRibbon} from './ribbon.js?rev=drift-124';
@@ -47,9 +47,11 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
 
  // Camera status stays outside the fading header and the saved settings.
  const bar=$('cameraBar'),action=$('cameraAction'),cameraDismiss=$('cameraDismiss');
+ let light=null;
  let cameraError=false,previousState=audio.state;
  function cameraState(state,message){
   cameraError=state==='error';
+  if(cameraError||state==='off'){light?.dispose();light=null;}
   bar.hidden=state==='off';
   body.classList.toggle('camera-visible',!bar.hidden);
   $('cameraInvite').hidden=!bar.hidden;
@@ -57,7 +59,11 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
   action.textContent=cameraError?'Retry camera':'Turn camera off';
   $('cameraStatus').textContent=message??'';
  }
- const camera=createCamera({win,doc,notify:cameraState});
+ const camera=createCamera({win,doc,notify:cameraState,
+  load:async()=> (await import('./hand-light.js?rev=1')).createHandLight,
+  ready:create=>{light=create(main,win);},
+  observe:sample=>light.update(sample,bounds,win.performance.now())
+ });
  function enableCamera(){
   closePanel(false);
   camera.start();
@@ -309,7 +315,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
   const previous=bounds;
   bounds=main.getBoundingClientRect?.()??{left:0,top:0,width:win.innerWidth,height:win.innerHeight};
   if(e?.type==='orientationchange'||bounds.width!==previous.width||bounds.height!==previous.height){
-   release();mouse=null;
+   release();mouse=null;light?.reset(win.performance.now());
   }
   // Coordinates changed under the hand. Start a fresh path instead of sweeping across.
   gesture.relocate();current?.resize(bounds.width,bounds.height);space.resize();
@@ -365,6 +371,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
   if(audio.engine.ctx)audio.space.tick(dt);
   const room=audio.engine.ctx?space.draw(dt):null;
   const motes=current.frame(dt*flow,2*x-1,2*y-1,reduced(),hand,audio.playing?audio.chord():null,now(),audio.playing?audio.harmony.outlook():null,audio.playing?audio.settings.undercurrent/100:0,room);
+  light?.frame(stamp,bounds);
   if(audio.playing)gesture.update(motes,hand,dt,now());
   if(flow)govern(dt,stamp/1000);
  }

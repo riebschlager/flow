@@ -92,6 +92,17 @@ for(const failure of ['disconnect','worker','timeout']){
  assert(workers.at(-1).closed);
 }
 
+// A late display module cannot attach a canvas to a cancelled session.
+let finish,attached=false;
+const lazy=createCamera({doc,win,notify:(...args)=>states.push(args),
+ load:()=>new Promise(resolve=>{finish=resolve;}),ready:()=>{attached=true;}});
+lazy.start();
+const pendingTrack=grant();await flush();
+workers.at(-1).send({ready:true});
+lazy.stop();finish();await flush();
+assert(!attached&&pendingTrack.stops===1&&workers.at(-1).closed);
+assert.equal(page.frames.size,0);
+
 const engine=createEngine(page);
 const drift=mount({doc,win,engine,timer,storage:page.storage,makeCurrent:(_,s)=>createCurrent(null,s)});
 const click=id=>doc.getElementById(id).dispatch('click');
