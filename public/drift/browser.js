@@ -1,5 +1,5 @@
 import {progressions} from '../music.js?rev=chaos-86';
-import {roots,qualities,title,valid} from './progressions.js?rev=drift-122';
+import {roots,qualities,title,valid} from './progressions.js?rev=drift-124';
 
 export function createBrowser({audio,$,doc,on,show,persist}){
  const box=$('harmony'),toggle=$('browse'),h=audio.harmony;

@@ -1,7 +1,8 @@
 import {AmbientAudio,soundscapes,parseChord,pitchForPosition} from '../music.js?rev=chaos-86';
-import {normalizeSettings,names,settingsKey} from './settings.js?rev=drift-122';
+import {normalizeSettings,names,settingsKey} from './settings.js?rev=drift-124';
 
-import {Harmony} from './harmony.js?rev=drift-122';
+import {Harmony} from './harmony.js?rev=drift-124';
+import {Space,home} from './effects.js?rev=drift-124';
 
 export {normalizeSettings,names,settingsKey};
 const bound=(v,min,max,fallback)=>Number.isFinite(v)?Math.min(max,Math.max(min,v)):fallback;
@@ -31,7 +32,7 @@ export class DriftAudio{
   // Opt into WebAudioFont visual curves. Read them from the matching returned envelope.
   engine.onVisualNote??=()=>{};
   this.engine=engine;this.settings=normalizeSettings(settings);this.onChange=onChange;this.timer=timer;
-  this.harmony=new Harmony(this);
+  this.harmony=new Harmony(this);this.space=new Space(this);
   this.state='idle';this.beats=0;this.choice=0;this.target=null;this.failed=null;this.notice='';
  }
  setState(state){this.state=state;this.onChange(state);}
@@ -55,6 +56,7 @@ export class DriftAudio{
  }
  pause(state='paused'){
   if(this.playing){this.harmony.release(true);this.harmony.bed.silence();this.beats=this.position();}
+  this.space.cancel(true);
   this.run?.abort();this.quiet(state==='suspended');this.setState(state);
  }
  // Hidden pages and interrupted contexts. A deliberate pause is never overridden.
@@ -98,7 +100,10 @@ export class DriftAudio{
   const preset=soundscapes[key],engine=this.engine;
   this.harmony.reschedule();
   this.settings={...this.settings,soundscape:key};
-  engine.reverb=preset.reverb/100;engine.delay=preset.delay/100;engine.update();
+  // Adopt the new set's intended mix. A swell in progress returns to it on release.
+  this.space.set(home(key),true);
+  if(!this.space.graph){engine.reverb=preset.reverb/100;engine.delay=preset.delay/100;}
+  engine.update();
   this.notify();
  }
  async start({auto=false}={}){
@@ -114,7 +119,9 @@ export class DriftAudio{
    this.watch();
    await Promise.all(preset.voices.map(key=>audio.load(key)));
    if(run.signal.aborted)return;
-   Object.assign(audio,{bpm:this.settings.bpm,volume:this.settings.volume/100,reverb:preset.reverb/100,delay:preset.delay/100});
+   Object.assign(audio,{bpm:this.settings.bpm,volume:this.settings.volume/100});
+   // The saved mix, heard from the first note. No glide from Flow's defaults.
+   this.space.attach();this.space.settle();this.space.tick(0);
    audio.setPlaying(true);this.origin=audio.ctx.currentTime;this.setState('playing');
   }catch(error){
    if(run.signal.aborted)return;

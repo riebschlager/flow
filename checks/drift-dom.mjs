@@ -42,7 +42,8 @@ class Node{
  add(option){this.options.push(option);}
  animate(){}
  setPointerCapture(id){this.captured=id;}
- getBoundingClientRect(){return {left:0,top:0,width:this.document.window.innerWidth,height:this.document.window.innerHeight};}
+ get lastElementChild(){return this.children.at(-1)??null;}
+ getBoundingClientRect(){if(this.rect)return this.rect;return {left:0,top:0,width:this.document.window.innerWidth,height:this.document.window.innerHeight};}
 }
 
 export function createPage({width=1000,height=600,reduced=false,webgl=false}={}){
@@ -60,7 +61,14 @@ export function createPage({width=1000,height=600,reduced=false,webgl=false}={})
  const ribbon=make('section','ribbon',body),pads=make('div','pads',ribbon);
  const keys=['advance','timing','pin'].map(id=>make('button',id,ribbon));
  const chords=[0,1,2,3].map(i=>make('button','pad'+i,pads));
- const all=[ribbon,pads,...keys,...chords,main,canvas,field,header,back,settings,panel,reveal,footer,listen,hint,...Object.values(inputs)];
+ // Phase 6.4 effects: pad, expanded sheet, handle and the swell lens.
+ const space=make('section','space',body),sheet=make('section','spaceSheet',space);sheet.hidden=true;
+ const fx=['spaceMore','spacePin','spaceName','spacePad','spaceClose','spaceReset'].map(id=>make(id==='spacePad'?'div':'button',id,space));
+ fx[3].rect={left:20,top:440,width:140,height:70};
+ const fxInputs=[['input','spaceDelay'],['input','spaceReverb'],['input','spaceFeedback'],['select','spaceDivision'],['output','spaceDelayOut'],['output','spaceReverbOut'],['output','spaceFeedbackOut'],['output','spaceDivisionOut']].map(([t,id])=>make(t,id,sheet));
+ const handle=make('button','fxHandle',body),status=make('p','spaceStatus',body),lens=make('div','swell',main);
+ for(const t of ['span','span','b','i'])make(t,'',lens);
+ const all=[space,sheet,...fx,...fxInputs,handle,status,lens,ribbon,pads,...keys,...chords,main,canvas,field,header,back,settings,panel,reveal,footer,listen,hint,...Object.values(inputs)];
  doc.body=body;doc.activeElement=body;
  doc.getElementById=id=>all.find(n=>n.id===id)??null;
  doc.querySelector=s=>({main,canvas,header,footer}[s]??null);
@@ -84,7 +92,7 @@ export function createPage({width=1000,height=600,reduced=false,webgl=false}={})
  function runTimers(){for(const t of [...timers])if(t.at<=clock){timers.splice(timers.indexOf(t),1);t.fn();}}
  const storage={data:new Map(),getItem(k){return this.data.get(k)??null;},setItem(k,v){this.data.set(k,String(v));}};
  if(!webgl)canvas.getContext=()=>null;
- return {doc,win,main,canvas,field,header,footer,panel,settings,reveal,listen,hint,back,inputs,media,storage,timer,frames,tick,runTimers,
+ return {doc,win,main,space,handle,pad:fx[3],sheet,canvas,field,header,footer,panel,settings,reveal,listen,hint,back,inputs,media,storage,timer,frames,tick,runTimers,
   get clock(){return clock;},set clock(v){clock=v;}};
 }
 

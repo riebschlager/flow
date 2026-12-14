@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {DriftAudio,normalizeSettings,release} from '../public/drift/audio.js';
 import {soundscapes,pitchForPosition} from '../public/music.js';
+import {home} from '../public/drift/effects.js';
 const notes=[],loads=[],ctx={addEventListener(){},currentTime:100,state:'running',suspended:0,async suspend(){this.suspended++;},async resume(){}};
 let unblock,pendingTimer=null;
 const timer={setTimeout(fn,ms){pendingTimer={fn,ms};return pendingTimer;},clearTimeout(t){if(t===pendingTimer)pendingTimer=null;}};
@@ -9,7 +10,7 @@ const settle=()=>new Promise(resolve=>setImmediate(resolve));
 const engine={ctx,cancels:0,initialize:async()=>{},update(){},setPlaying(on){this.playing=on;if(!on)this.cancels++;},load(key){loads.push(key);},note(...args){notes.push(args);}};
 engine.output={guard:{},makeup:{gain:{setTargetAtTime(){}}}};
 const audio=new DriftAudio(null,()=>{},engine,timer);
-assert.deepEqual(normalizeSettings({soundscape:'constructor',volume:null,bpm:'bad'}),{soundscape:'stillwater',volume:70,bpm:64,density:1,travel:1,motion:'system',auto:true,timing:'free',pinned:false,progression:'weightless',custom:['Dmaj7','A','Bm7','Gmaj7'],transpose:0,undercurrent:0});
+assert.deepEqual(normalizeSettings({soundscape:'constructor',volume:null,bpm:'bad'}),{soundscape:'stillwater',volume:70,bpm:64,density:1,travel:1,motion:'system',auto:true,timing:'free',pinned:false,progression:'weightless',custom:['Dmaj7','A','Bm7','Gmaj7'],transpose:0,undercurrent:0,space:home('stillwater'),spacePinned:false});
 await audio.contact(.5,0);assert.equal(notes.length,0);
 await audio.start();
 const curve=engine.output.guard.curve;
@@ -22,7 +23,9 @@ for(let i=0;i<curve.length;i++){
 }
 
 assert.deepEqual(loads,soundscapes.stillwater.voices);
-assert.deepEqual([engine.volume,engine.reverb,engine.delay],[.7,.65,.35]);
+assert.equal(engine.volume,.7);
+// The saved mix maps back to Flow's preset within a hundredth of a decibel.
+assert.ok(Math.abs(engine.reverb-.65)<1e-4&&Math.abs(engine.delay-.35)<1e-4);
 ctx.currentTime=103.749;assert.equal(audio.chord(),'Dmaj7');
 ctx.currentTime=103.75;assert.equal(audio.chord(),'A');
 await audio.contact(2,1,4);

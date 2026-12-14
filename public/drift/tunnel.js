@@ -1,6 +1,6 @@
 import * as T from './three-0.180.0.js?rev=drift-102';
 
-import {memory,capacity,mood,breathe,speed} from './memory.js?rev=drift-122';
+import {memory,capacity,mood,breathe,speed} from './memory.js?rev=drift-124';
 
 const {sin,cos,PI,min,max}=Math,turn=2*PI,V=T.Vector3;
 export const step=.375,rings=144,sides=112;
@@ -80,12 +80,12 @@ varying vec3 eye,surface;
 varying vec2 st;
 vec2 noise2d(vec2 p){return texture2D(flow,p).rg-.5;}
 `;
-function walls(geometry,time,lens,chamber,horizon,traces,traceCount,radial){
+function walls(geometry,time,lens,chamber,horizon,traces,traceCount,radial,space){
  const mesh=new T.Mesh(geometry,new T.ShaderMaterial({
-  uniforms:{...radial,t:time,lens,chamber,horizon,traceCount,fronts:{value:traces.fronts},colors:{value:traces.colors},flow:{value:noiseMap()}},side:T.DoubleSide,
+  uniforms:{...radial,...space,t:time,lens,chamber,horizon,traceCount,fronts:{value:traces.fronts},colors:{value:traces.colors},echoes:{value:traces.echoes},flow:{value:noiseMap()}},side:T.DoubleSide,
   vertexShader:common+`
    uniform int traceCount;
-   uniform vec4 fronts[${capacity}],colors[${capacity}];
+   uniform vec4 fronts[${capacity}],colors[${capacity}],echoes[${capacity}];
    attribute vec3 radial;
    attribute vec3 along;
    vec2 domain(vec2 coord){
@@ -112,8 +112,10 @@ function walls(geometry,time,lens,chamber,horizon,traces,traceCount,radial){
      float w=wave.z;
      float shell=1.-smoothstep(.0,.77+.17*w,abs(dist-w));
      float inner=1.-smoothstep(.0,1.25,abs(dist-.47*w));
-     float reflection=1.-smoothstep(0.,1.12,abs(dist-max(.0,w-1.64)));
-     imprint+=colors[i].rgb*(1.+colors[i].a*.52*inner)*mix(shell+.39*inner,reflection,wave.w);
+     // Echo repeats leave the same origin as thinner rings, one per audible repeat.
+     vec4 e=echoes[i];
+     float rings=e.y*(1.-smoothstep(0.,.5+.12*e.x,abs(dist-e.x)))+e.w*(1.-smoothstep(0.,.5+.12*e.z,abs(dist-e.z)));
+     imprint+=colors[i].rgb*(wave.w*(1.+colors[i].a*.52*inner)*(shell+.39*inner)+rings);
     }
     vec2 h=vec2(.006,0.),v=vec2(0.,.18);
     float da=(radius(domain(uv+h),uv.y)-radius(domain(uv-h),uv.y))/(.012*6.283*r);
@@ -127,6 +129,7 @@ function walls(geometry,time,lens,chamber,horizon,traces,traceCount,radial){
    uniform vec3 lens,horizon,orbit;
    uniform vec4 energyKeys,cueKeys;
    uniform float reveal,pull;
+   uniform vec4 atmos,swell,swellMix;
    float silk(float x,float w){return w/(w+x*x);}
    void main(){
     float d=length(eye);
@@ -138,6 +141,8 @@ function walls(geometry,time,lens,chamber,horizon,traces,traceCount,radial){
     p+=.008*wake*(hand+.29*vec2(-hand.y,hand.x));
     vec2 reach=(gl_FragCoord.xy-orbit.xy)/orbit.z;
     if(pull>0.)p+=.012*pull*reach*(1.-smoothstep(.1,2.1,dot(reach,reach)));
+    vec2 sq=(gl_FragCoord.xy-swell.xy)/swell.z;
+    if(swell.w>0.)p+=.007*swell.w*sq*exp(-.9*dot(sq,sq));
     vec2 a=noise2d(p);
     vec2 b=noise2d(p*vec2(3.,1.65)+.31*a-vec2(.015*t,.003*t));
     vec2 c=noise2d(p*vec2(8.,4.3)+.58*b+.39*a+.009*t);
@@ -159,6 +164,8 @@ function walls(geometry,time,lens,chamber,horizon,traces,traceCount,radial){
     float strands=silk(h,.000045)+.48*silk(h-.041,.000014)+.27*silk(h+.022,.000006);
     float glint=(.45*strands+.19*silk(f,.00007))*(.52+b.x)*(.7+rim);
     glint*=1.-smoothstep(.009,.06,fwidth(h));
+    // A larger room diffuses the sharpest highlights.
+    glint*=1.-.34*atmos.x*atmos.x;
     glint+=veil*(.36+rim);
     float lace=sin(6.2831853*(47.*l+.6*c.x+.22*ripple.y));
     glint+=.13*silk(lace,.036)*smoothstep(.04,.32,a.x-b.x)*(1.-smoothstep(.15,.9,fwidth(lace)));
@@ -175,8 +182,10 @@ function walls(geometry,time,lens,chamber,horizon,traces,traceCount,radial){
     color+=smoothstep(3.,14.,d)*(.35+light+.35*b.y)*(
       dawn*horizon.y*.14+vec3(.044,.097,.13)*horizon.z*(.72+.6*rim));
     color+=vec3(.056,.163,.18)*smoothstep(13.,31.,d);
+    // Reverb: light hangs in the water a little longer and the distance softens.
+    color+=vec3(.05,.13,.18)*atmos.y*(.5+.5*b.y+.35*glass.y)*smoothstep(1.5,10.,d);
     vec3 mist=vec3(.069,.27,.38)+vec3(.035,.077,.09)*sin(st.y*5.+.03*t);
-    color=mix(color,mist,smoothstep(8.,33.,d)*.94);
+    color=mix(color,mist,smoothstep(8.-2.5*atmos.w,33.-6.*atmos.x*atmos.x,d)*.94);
     color=mix(color,vec3(.067,.239,.333),smoothstep(18.,36.,d));
     color*=.76+.24*smoothstep(.48,.93,eye.z/d);
     // Four caustics break up in the same folds as the wall. Keep the
@@ -196,6 +205,18 @@ function walls(geometry,time,lens,chamber,horizon,traces,traceCount,radial){
      ray+=vec3(1.,.64,.31)*cue*(silk(u-.11+.045*b.y,.00045)+glow);
      color+=reveal*(ray*(1.-smoothstep(1.15,1.6,radius))+
        vec3(.25,.44,.53)*silk(radius-.20,.00023)*.38);
+    }
+    // The performing hand: ripples at the echo cadence, haze with the room.
+    if(swell.w>0.){
+     float r=length(sq);
+     if(r<3.4){
+      // Rings bend and break in the same folds as the wall, like light on moving water.
+      float u=r/swellMix.z-swellMix.w+.34*glass.x+.21*b.y+.08*under.x;
+      float ripple=pow(.5+.5*cos(6.2831853*u),10.)*smoothstep(.1,.42,r)*exp(-r*1.1);
+      ripple*=smoothstep(-.18,.3,b.x+.7*glass.y-.25*a.y);
+      float haze=exp(-r*r*(1.5-1.05*atmos.x));
+      color+=swell.w*(vec3(.5,.86,.98)*ripple*swellMix.x*.42+vec3(.29,.33,.6)*haze*swellMix.y*.2);
+     }
     }
     gl_FragColor=vec4(color,1.);
    }`
@@ -336,10 +357,12 @@ export function createCurrent(canvas,{density=1,travel=1}={}){
   if(hit.id===hit.m.id)hit.m.event=event;
  }
  const radial={orbit:{value:new V(0,0,1)},energyKeys:{value:new Float32Array(4)},cueKeys:{value:new Float32Array(4)},reveal:{value:0},pull:{value:0}};
+ const space={atmos:{value:new Float32Array(4)},swell:{value:Float32Array.of(0,0,1,0)},swellMix:{value:Float32Array.of(0,0,1,0)}};
+ let haze=0;
  const swarm=lights(time),{positions,style,focus}=swarm,lens={value:new V(0,0,1)};
  if(renderer){
   renderer.setClearColor(0x113d55);
-  scene.add(walls(path.geometry,wallTime,lens,chamber,horizon,traces,traceCount,radial),swarm.points);
+  scene.add(walls(path.geometry,wallTime,lens,chamber,horizon,traces,traceCount,radial,space),swarm.points);
   canvas.addEventListener('webglcontextlost',lose);canvas.addEventListener('webglcontextrestored',restore);
  }
  // Three.js rebuilds programs and uploads on restore. Hold the picture until then.
@@ -406,7 +429,8 @@ export function createCurrent(canvas,{density=1,travel=1}={}){
   swarm.points.geometry.setDrawRange(0,k);
  }
  // reduced is the listener's preference. Ease every consequence of a change, never jump.
- function frame(dt,x,y,reduced,hand,chord,now=0,outlook=null,level=0){
+ // room: the effects heard now (Space.view) plus the performing hand, if any.
+ function frame(dt,x,y,reduced,hand,chord,now=0,outlook=null,level=0,room=null){
   if(!dirty&&!dt)return motes;
   dirty=false;
   const t=time.value+=dt;
@@ -415,12 +439,13 @@ export function createCurrent(canvas,{density=1,travel=1}={}){
   pace+=(target.travel-pace)*(1-Math.exp(-dt/1.4));
   // Freeze wall motion with the camera. Harmony still changes the light.
   wallTime.value+=dt*(1-calm);
-  breathe(chamber.value,dt,wallTime.value,chord,calm,outlook?.held);
+  breathe(chamber.value,dt,wallTime.value,chord,calm,outlook?.held,room?fade((room.y-.6)/.4)*.9+room.room*.6:0);
   const far=horizon.value,k=1-Math.exp(-dt/.46);
   far.x+=(mood(outlook?.next)[2]-far.x)*k;
   far.y+=((outlook?.amount??0)-far.y)*k;
   far.z+=(level-far.z)*(1-Math.exp(-dt/.85));
-  traceCount.value=traces.update(now,calm);
+  traceCount.value=traces.update(now,calm,room??{});
+  atmosphere(dt,room,level,outlook?.held);
   const travel=dt*speed(t)*pace;
   distance+=travel*(1-calm);
   drift+=travel*(1-calm)+dt*.55*pace*calm;
@@ -530,6 +555,18 @@ export function createCurrent(canvas,{density=1,travel=1}={}){
   return motes;
  }
  const view=new T.Quaternion();
+ // Haze rises with what sounds and lingers as long as the room rings.
+ function atmosphere(dt,fx,level,held){
+  const a=space.atmos.value,wet=fx?min(1,(fx.reverb*.9+fx.room*1.2)/1.1):0;
+  const source=traces.state.energy+.55*level+(held?.3:0),hold=.45+1.9*(fx?.reverb??0)+3.2*(fx?.room??0);
+  haze+=(source-haze)*(1-Math.exp(-dt/(source>haze?.4:hold)));
+  a.set([fx?.y??0,min(.6,.62*haze)*wet,fx?.x??0,(fx?.room??0)/.42]);
+  const s=fx?.lens,u=space.swell.value,m=space.swellMix.value;
+  if(s&&s.opacity>0){
+   const k=swarm.scale.value;u.set([s.x*k,(height-s.y)*k,s.r*k,s.opacity]);
+   m.set([min(1,fx.echo/.6),fx.y,s.gap,s.phase]);
+  }else u[3]=0;
+ }
  function tune({density,travel}){
   if(Number.isFinite(density))target.density=min(1.5,max(.5,density));
   if(Number.isFinite(travel))target.travel=min(1.5,max(.5,travel));
@@ -542,6 +579,6 @@ export function createCurrent(canvas,{density=1,travel=1}={}){
  }
  // Sound stopped. Let impressions fade with it and forget any light still waiting to sound.
  function interrupt(now){traces.interrupt(now);dirty=true;}
- const state=()=>({distance,drift,pace,calm,quality,lost,time:time.value,events:traceCount.value,renderer:renderer?.info});
+ const state=()=>({distance,drift,pace,calm,quality,lost,time:time.value,events:traceCount.value,haze,atmos:[...space.atmos.value],renderer:renderer?.info});
  return {resize,frame,welcome,camera,remember,tune,scale,dispose,interrupt,state,motes};
 }

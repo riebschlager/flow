@@ -204,3 +204,83 @@ footer{left:0;right:0;bottom:max(8%,calc(env(safe-area-inset-bottom) + 20px));te
 /* A faint continuous reflection behind gaps at the far end of the mesh. */
 #radial:before{content:'';position:absolute;inset:calc(-1 * var(--reach));background:radial-gradient(circle closest-side,transparent 58%,#b9dfff19 72%,#c7ecff38 73%,#b9dfff19 74%,transparent 90%);mask-image:repeating-conic-gradient(#000,transparent 36deg,transparent 54deg,#000 90deg)}
 #radial .waiting:before{content:'';position:absolute;bottom:110%;left:0;right:0;height:2px;background:#ffdaaf;transform:scaleX(var(--cue))}
+
+/* Effects: a smaller sheet of the ribbon's glass. The mix to keep lives here.
+   The light at the left edge lends the same room to a passing hand. */
+#space{--ribbon-bottom:max(calc(3.5% + 68px),calc(env(safe-area-inset-bottom) + 76px));--surface:clamp(60px,9vh,82px);position:fixed;left:max(var(--side),calc(env(safe-area-inset-left) + 16px));bottom:var(--ribbon-bottom);width:clamp(140px,14vw,168px);box-sizing:border-box;padding:0 6px 6px;border-radius:25px;background:linear-gradient(115deg,#13233880,#0a102694 63%,#1f1c3780);box-shadow:inset 0 1px #d6faff21,0 10px 36px #01061340;backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px);transition:opacity .65s;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;z-index:1}
+.receded #space:not(.pinned){opacity:0;pointer-events:none;transition-duration:1.6s}
+.tuning #space,.tuning #fxHandle{visibility:hidden}
+#space button{border:0;background:none;min-height:44px;font:inherit;color:inherit;cursor:pointer;padding:0;border-radius:15px;touch-action:manipulation}
+#space button:focus-visible{outline-offset:-2px}
+@media(hover:hover){#space .space-tools button:hover{background:#ceeaff0b;color:white}}
+.space-tools{display:flex;align-items:center;color:#d6e3f2}
+#spaceMore{display:flex;gap:8px;align-items:center;margin-right:auto;min-width:0;padding:0 8px 0 10px}
+#spaceName{font:italic 1.35rem 'Instrument Serif',Georgia,serif;color:#f1f4ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .2s}
+.editing #spacePin,.swelling #spacePin{visibility:hidden}
+.editing #spaceName,.swelling #spaceName{font:500 .6875rem/1.2 'Instrument Sans',system-ui,sans-serif;color:#cfe9ff;font-variant-numeric:tabular-nums;letter-spacing:.01em;white-space:pre}
+#spaceMore:after{content:'';width:6px;height:6px;flex:none;border:solid #bce6ec;border-width:1.5px 1.5px 0 0;transform:translateY(2px) rotate(-45deg)}
+#spaceMore[aria-expanded=true]:after{transform:translateY(-2px) rotate(135deg)}
+#spacePin{width:40px;display:grid;place-items:center;flex:none}
+#spacePin svg{stroke:currentColor;stroke-width:1.5;fill:none;stroke-linejoin:round;stroke-linecap:round;width:19px;transform:rotate(32deg)}
+#spacePin[aria-pressed=true] svg{transform:none;fill:#b5f6ee;color:#b5f6ee}
+/* The pad is water seen from above: no axes, only the light, its echoes and its haze. */
+#spacePad{position:relative;height:var(--surface);border-radius:18px;overflow:hidden;touch-action:none;cursor:pointer;background:radial-gradient(ellipse at 30% 120%,#0d3f4c66,transparent 70%),radial-gradient(ellipse at 80% -20%,#3a2f6a55,transparent 70%),#b8dcff08;box-shadow:inset 0 0 0 1px #c6eaff14,inset 0 8px 18px #02061866}
+#spacePad canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#spacePad:focus-visible{outline:2px solid #d9efff;outline-offset:-2px}
+#space.called #spacePad{animation:called 1.1s ease-out}
+@keyframes called{from{box-shadow:inset 0 0 0 1px #d6fbff66,0 0 24px #8cf3ff40}}
+.space-tip{position:absolute;bottom:100%;left:0;width:max-content;max-width:min(17rem,calc(100vw - 2*var(--side)));margin:0 0 10px 4px;color:#dfedff;font-size:.8125rem;text-shadow:0 1px 6px #020717,0 0 14px #020717}
+.space-tip span+span,.receded .space-tip,.swelling .space-tip,.performing .space-tip,#space:has(#spaceSheet:not([hidden])) .space-tip{display:none}
+@media(hover:none){.space-tip span:first-child{display:none}.space-tip span+span{display:inline}}
+/* Expanded: labeled levels, spacing and bounded feedback. */
+#spaceSheet{position:absolute;bottom:calc(100% + 10px);left:0;width:min(17.5rem,calc(100vw - 2*max(var(--side),16px)));max-height:calc(100dvh - var(--ribbon-bottom) - 100% - max(78px,env(safe-area-inset-top) + 62px));overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:6px 16px 14px;border-radius:24px;background:radial-gradient(ellipse at 5% 0%,#25536780,transparent 60%),linear-gradient(155deg,#101a30ed,#11172dec 68%,#292442e0);box-shadow:inset 0 1px #daffff36,0 18px 55px #01041966;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);touch-action:pan-y;cursor:auto}
+.sheet-head{display:flex;align-items:center;margin:0 -8px 0 0}
+.sheet-head span{font:italic 1.5rem 'Instrument Serif',Georgia,serif;color:#f3ffff;margin-right:auto}
+#space #spaceClose{width:44px;font:300 1.5rem system-ui;color:#c6d9ea}
+#spaceSheet .row:first-of-type{margin-top:2px}
+#spaceSheet .row{margin-top:10px}
+#spaceSheet input[type=range]{touch-action:pan-y}
+#space #spaceReset{display:block;width:100%;margin-top:14px;color:#c8fff6;background:#8ce8db1c;font-size:.875rem;font-weight:500}
+#space #spaceReset:disabled{opacity:.45;cursor:default}
+/* The Effects handle. Inset past the system's back-swipe edge. */
+#fxHandle{position:fixed;left:max(12px,calc(env(safe-area-inset-left) + 8px));top:50%;width:40px;height:92px;margin-top:-46px;padding:0;border:0;background:none;cursor:grab;touch-action:none;opacity:0;pointer-events:none;transition:opacity 1.2s ease;z-index:2;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.playing #fxHandle{opacity:.5;pointer-events:auto}
+.receded #fxHandle{opacity:.3}
+#fxHandle i{position:absolute;left:50%;top:14px;bottom:14px;width:3px;margin-left:-1.5px;border-radius:3px;background:linear-gradient(#bdf9ff00,#e6fdff 35%,#cbbcff 70%,#bdf9ff00);box-shadow:0 0 10px #8beaff88,0 0 22px #8a7dff44}
+#fxHandle i:before,#fxHandle i:after{content:'';position:absolute;top:22%;bottom:22%;width:1px;border-radius:1px;background:linear-gradient(#c9f6ff00,#c9f6ff88,#c9f6ff00)}
+#fxHandle i:before{left:7px}
+#fxHandle i:after{left:13px;opacity:.5;top:32%;bottom:32%}
+@media(hover:hover){.playing #fxHandle:hover{opacity:.85;transition-duration:.2s}}
+#fxHandle.held,.swelling #fxHandle{opacity:1!important;transition-duration:.12s}
+.swelling #fxHandle i{box-shadow:0 0 14px #a6f1ff,0 0 30px #9d8dff77}
+/* The swell lens in the scene: where the hand started, and the hand. */
+#swell{position:absolute;opacity:0;transition:opacity .7s}
+.swelling #swell{opacity:1;transition-duration:.14s}
+#swell b{position:absolute;width:18px;height:18px;margin:-9px;border-radius:50%;box-shadow:0 0 0 1px #d8f2ff4d,0 0 12px #9fe6ff26}
+#swell i{position:absolute;margin:-4px;width:8px;height:8px;border-radius:50%;background:white;box-shadow:0 0 12px 3px #a0f5ffa8}
+#swell.touch i{width:64px;height:64px;margin:-32px;background:none;box-shadow:0 0 0 1px #d7f7ff40,0 0 26px #8ee9ff26,inset 0 0 18px #8ee9ff1c}
+#swell span{position:absolute;font:italic .95rem 'Instrument Serif',Georgia,serif;color:#d8ebffa6;letter-spacing:.02em;white-space:nowrap;text-shadow:0 1px 5px #020515}
+#swell span:nth-child(1){transform:translateY(-50%)}
+.quiet{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.swelling #field{opacity:.55}
+/* Narrower screens: the pad rests above the ribbon's left end. */
+@media(max-width:899px){
+ #space{left:max(14px,calc(50% - 15.5rem),calc(env(safe-area-inset-left) + 14px));bottom:calc(var(--ribbon-bottom) + 44px + clamp(62px,9vh,84px) + 18px);width:clamp(136px,36vw,164px);--surface:clamp(54px,7.5vh,70px)}
+ .space-tip{margin-left:2px}
+ #space:not([hidden])~#ribbon .gesture-tip,body:has(#space:not([hidden])) #ribbon .gesture-tip{text-align:right;left:auto;right:4px;width:auto;max-width:calc(100% - 180px)}
+}
+@media(max-height:500px){
+ #space{--ribbon-bottom:max(4%,calc(env(safe-area-inset-bottom) + 8px));bottom:var(--ribbon-bottom);width:min(132px,calc(50% - 54px - min(13.5rem,50% - 73px) - 26px));--surface:48px;padding-bottom:5px}
+ #fxHandle{top:40%}
+ #space:not([hidden])~#ribbon .gesture-tip,body:has(#space:not([hidden])) #ribbon .gesture-tip{text-align:right;left:auto;right:4px;width:auto;max-width:calc(100% - 180px)}
+}
+/* Short landscape below 900px: rest above the ribbon's left end, aligned with it. */
+@media(max-height:500px) and (max-width:899px){
+ #space{left:max(calc(50% - 54px - min(13.5rem,50% - 73px)),calc(env(safe-area-inset-left) + 14px));bottom:calc(var(--ribbon-bottom) + 44px + 48px + 5px + 10px);width:132px}
+ /* The sheet rises from the pad's own base so it never runs under the header. */
+ #spaceSheet{bottom:0;max-height:calc(100dvh - var(--ribbon-bottom) - 107px - max(62px,env(safe-area-inset-top) + 50px))}
+}
+@media(prefers-reduced-motion:reduce){#space.called #spacePad{animation:none}}
+#space:has(#spaceMore[aria-expanded=true]){z-index:3}
+/* Short portrait: lift the handle clear of the pad and its tip. */
+@media(max-width:899px) and (max-height:700px) and (min-height:501px){#fxHandle{top:31%}}

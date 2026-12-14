@@ -8,7 +8,7 @@
 <meta name="description" content="Drift through a luminous current and play the lights you pass.">
 <title>Drift · Flow</title>
 <link rel="icon" href="/icon.svg">
-<link rel="stylesheet" href="/drift/style.css?rev=drift-123">
+<link rel="stylesheet" href="/drift/style.css?rev=drift-124">
 </head>
 <body>
 <main tabindex="0" role="application" aria-label="Drift" aria-describedby="keys">
@@ -16,6 +16,7 @@
 <h1>Drift</h1>
 <div id="field" aria-hidden="true"></div>
 <div id="radial" aria-hidden="true"><span></span><span></span><span></span><span></span><i></i></div>
+<div id="swell" aria-hidden="true"><span>echoes</span><span>space</span><b></b><i></i></div>
 </main>
 <header>
 <a id="back" href="/">Back to Flow</a>
@@ -37,7 +38,7 @@
 <input id="volume" type="range" min="0" max="100" step="1">
 <div class="row"><label for="motion">Reduced motion</label></div>
 <div class="select"><select id="motion"><option value="system">Match device</option><option value="reduce">On</option><option value="full">Off</option></select></div>
-<p class="keys" aria-hidden="true"><kbd>Arrows</kbd> move · <kbd>Shift</kbd> gathers · <kbd>Space</kbd> pauses<br><kbd>1–4</kbd> chords · <kbd>[ ]</kbd> register · Slide up for air, down for warmth.<br>Hold <kbd>H</kbd> and move to play. Return to center to release. Reach farther for air.</p>
+<p class="keys" aria-hidden="true"><kbd>Arrows</kbd> move · <kbd>Shift</kbd> gathers · <kbd>Space</kbd> pauses<br><kbd>1–4</kbd> chords · <kbd>[ ]</kbd> register · Slide up for air, down for warmth.<br>Hold <kbd>H</kbd> and move to play. Return to center to release. Reach farther for air.<br>Hold <kbd>E</kbd> and move to swell echoes and space. Release to return.</p>
 </section>
 </div>
 </header>
@@ -76,11 +77,35 @@
 <button id="pad3" type="button" aria-keyshortcuts="4"><small aria-hidden="true">4</small><span>Gmaj7</span></button>
 </div>
 </section>
+<section id="space" aria-label="Effects" hidden>
+<p class="space-tip"><span>Hold E and move to swell the space</span><span>Drag from the light at the edge into the tunnel</span></p>
+<section id="spaceSheet" role="dialog" aria-label="Delay and reverb" hidden>
+<div class="sheet-head"><span>Space</span><button id="spaceClose" type="button" aria-label="Close delay and reverb">×</button></div>
+<div class="row"><label for="spaceDelay">Delay</label><output id="spaceDelayOut" for="spaceDelay"></output></div>
+<input id="spaceDelay" type="range" min="0" max="100" step="0.5">
+<div class="row"><label for="spaceDivision">Echo spacing</label><output id="spaceDivisionOut" for="spaceDivision"></output></div>
+<div class="select"><select id="spaceDivision"></select></div>
+<div class="row"><label for="spaceFeedback">Feedback</label><output id="spaceFeedbackOut" for="spaceFeedback"></output></div>
+<input id="spaceFeedback" type="range" min="0" max="100" step="1" aria-describedby="feedbackRange">
+<div class="extent" id="feedbackRange"><span>A few echoes</span><span>A long trail</span></div>
+<div class="row"><label for="spaceReverb">Reverb</label><output id="spaceReverbOut" for="spaceReverb"></output></div>
+<input id="spaceReverb" type="range" min="0" max="100" step="0.5">
+<button id="spaceReset" type="button">Reset to Stillwater</button>
+</section>
+<div class="space-tools">
+<button id="spaceMore" type="button" aria-expanded="false" aria-controls="spaceSheet" aria-label="Effects: delay and reverb" title="Delay, echo spacing, feedback and reverb"><span id="spaceName">Space</span></button>
+<button id="spacePin" type="button" title="Pin effects pad" aria-label="Pin effects pad" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3h8l-1 7 3 4v1H6v-1l3-4zM12 15v6"/></svg></button>
+</div>
+<div id="spacePad" role="slider" tabindex="0" aria-label="Delay and reverb" aria-roledescription="effects pad" aria-valuemin="0" aria-valuemax="100" aria-describedby="spaceKeys"><canvas aria-hidden="true"></canvas></div>
+<p id="spaceKeys" hidden>Left and right change delay. Up and down change reverb. Hold Shift for larger steps. Double-tap the pad or use Reset to restore the soundscape's mix. For a temporary swell, hold E and move, or drag from the light at the left edge into the tunnel. Release to return.</p>
+</section>
+<button id="fxHandle" type="button" tabindex="-1" aria-hidden="true" title="Effects · drag into the tunnel" hidden><i></i></button>
+<p id="spaceStatus" class="quiet" role="status"></p>
 <footer>
 <button id="listen" type="button">Begin listening</button>
 <p id="hint" role="status">Move through the lights. Hold to gather.</p>
-<p id="keys" hidden>Move the field with the arrow keys. Hold Shift to gather. Space plays or pauses. Escape shows the controls. Play chords with 1 through 4. Hold to sustain. Use brackets to lower or raise the register, or drag vertically on a chord. Hold H and move, or slide a second finger in the tunnel. Chords run clockwise from the top. Return to center to release.</p>
+<p id="keys" hidden>Move the field with the arrow keys. Hold Shift to gather. Space plays or pauses. Escape shows the controls. Play chords with 1 through 4. Hold to sustain. Use brackets to lower or raise the register, or drag vertically on a chord. Hold H and move, or slide a second finger in the tunnel. Chords run clockwise from the top. Return to center to release. Hold E and move the pointer or use the arrow keys to swell delay and reverb, then release to return to the saved mix.</p>
 </footer>
 <script src="/vendor/WebAudioFontPlayer.js"></script>
-<script type="module" src="/drift/main.js?rev=drift-123"></script>
+<script type="module" src="/drift/main.js?rev=drift-124"></script>
 </body></html>

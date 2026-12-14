@@ -1,6 +1,6 @@
-import {sequence,symbols} from './progressions.js?rev=drift-122';
-import {Undercurrent} from './undercurrent.js?rev=drift-122';
-import {ChordVoices} from './voices.js?rev=drift-122';
+import {sequence,symbols} from './progressions.js?rev=drift-124';
+import {Undercurrent} from './undercurrent.js?rev=drift-124';
+import {ChordVoices} from './voices.js?rev=drift-124';
 
 const nextBeat=beat=>Math.floor(beat)+1;
 const length=4;

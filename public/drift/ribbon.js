@@ -1,4 +1,4 @@
-import {createBrowser} from './browser.js?rev=drift-122';
+import {createBrowser} from './browser.js?rev=drift-124';
 // A single performing hand on the ribbon, independent of the gathering hand.
 export function createRibbon({audio,$,on,doc,show,persist,blocked}){
  const h=audio.harmony,root=$('ribbon'),pads=$('pads'),timing=$('timing'),pin=$('pin'),advance=$('advance');

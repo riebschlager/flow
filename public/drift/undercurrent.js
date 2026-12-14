@@ -49,7 +49,7 @@ export class Undercurrent{
   const c=this.engine.ctx,[,,rise]=colors[this.scene];
   const gain=c.createGain(),pan=c.createStereoPanner();
   pan.pan.value=0;
-  gain.gain.value=0;gain.connect(pan);pan.connect(this.engine.bus);
+  gain.gain.value=0;gain.connect(pan);pan.connect(this.engine.bed??this.engine.bus);
   const wave=i?this.wave:this.low;
   // An unequal pair keeps the fundamental present even at the deepest beat.
   const shimmer=i?c.createGain():null;
