@@ -68,7 +68,8 @@ export function createPage({width=1000,height=600,reduced=false,webgl=false}={})
  const fxInputs=[['input','spaceDelay'],['input','spaceReverb'],['input','spaceFeedback'],['select','spaceDivision'],['output','spaceDelayOut'],['output','spaceReverbOut'],['output','spaceFeedbackOut'],['output','spaceDivisionOut']].map(([t,id])=>make(t,id,sheet));
  const handle=make('button','fxHandle',body),status=make('p','spaceStatus',body),lens=make('div','swell',main);
  for(const t of ['span','span','b','i'])make(t,'',lens);
- const all=[space,sheet,...fx,...fxInputs,handle,status,lens,ribbon,pads,...keys,...chords,main,canvas,field,header,back,settings,panel,reveal,footer,listen,hint,...Object.values(inputs)];
+ const camera=['cameraInvite','cameraEnable','cameraBar','cameraStatus','cameraAction','cameraDismiss'].map(id=>make('button',id,body));
+ const all=[...camera,space,sheet,...fx,...fxInputs,handle,status,lens,ribbon,pads,...keys,...chords,main,canvas,field,header,back,settings,panel,reveal,footer,listen,hint,...Object.values(inputs)];
  doc.body=body;doc.activeElement=body;
  doc.getElementById=id=>all.find(n=>n.id===id)??null;
  doc.querySelector=s=>({main,canvas,header,footer}[s]??null);

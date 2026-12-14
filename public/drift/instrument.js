@@ -1,3 +1,4 @@
+import {createCamera} from './camera.js?rev=1';
 import {createRadial} from './radial.js?rev=drift-124';
 import {createSpace} from './space.js?rev=drift-124';
 import {createRibbon} from './ribbon.js?rev=drift-124';
@@ -44,9 +45,37 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
  const reduced=()=>audio.settings.motion==='reduce'||audio.settings.motion==='system'&&system.matches;
  const now=()=>audio.engine.ctx?.currentTime??0;
 
+ // Camera status stays outside the fading header and the saved settings.
+ const bar=$('cameraBar'),action=$('cameraAction'),cameraDismiss=$('cameraDismiss');
+ let cameraError=false,previousState=audio.state;
+ function cameraState(state,message){
+  cameraError=state==='error';
+  bar.hidden=state==='off';
+  body.classList.toggle('camera-visible',!bar.hidden);
+  $('cameraInvite').hidden=!bar.hidden;
+  cameraDismiss.hidden=!cameraError;
+  action.textContent=cameraError?'Retry camera':'Turn camera off';
+  $('cameraStatus').textContent=message??'';
+ }
+ const camera=createCamera({win,doc,notify:cameraState});
+ function enableCamera(){
+  closePanel(false);
+  camera.start();
+  action.focus();
+ }
+ on($('cameraEnable'),'click',enableCamera);
+ on(action,'click',()=>{
+  if(cameraError)return enableCamera();
+  camera.stop();
+  main.focus();
+ });
+ on(cameraDismiss,'click',()=>{cameraState('off');main.focus();});
+
  // ── Transport ──
  const labels={idle:'Begin listening',loading:'Loading sounds · Cancel',playing:'Pause',paused:'Resume',suspended:'Resume',error:'Try again'};
  function changed(state){
+  if(previousState!==state&&(state==='paused'||state==='suspended'))camera.stop();
+  previousState=state;
   ribbon.sync();space.sync();
   listen.textContent=labels[state];
   listen.classList.toggle('quiet',state==='playing'||state==='loading'&&started);
@@ -271,7 +300,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
  // ── Lifecycle ──
  function loop(){if(!raf&&!destroyed&&!doc.hidden){last=0;raf=win.requestAnimationFrame(frame);}}
  function stop(){if(raf)win.cancelAnimationFrame(raf);raf=0;}
- function away(){stop();release();gesture.reset();audio.suspend();}
+ function away(){camera.stop();stop();release();gesture.reset();audio.suspend();}
  function back(){if(destroyed)return;loop();if(audio.state==='suspended')audio.resume();}
  on(doc,'visibilitychange',()=>doc.hidden?away():back());
  on(win,'pagehide',e=>e.persisted?away():destroy());
@@ -341,7 +370,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
  }
  function destroy(){
   if(destroyed)return;
-  destroyed=true;stop();life.abort();release();gesture.reset();audio.destroy();current?.dispose();
+  destroyed=true;camera.stop();stop();life.abort();release();gesture.reset();audio.destroy();current?.dispose();
  }
 
  changed('idle');wasPlaying=false;
