@@ -1,4 +1,4 @@
-import {mount} from './instrument.js?rev=drift-121';
+import {mount} from './instrument.js?rev=drift-122';
 
 // One instrument per document. The handle helps inspect a running session from the console.
 globalThis.drift??=mount();

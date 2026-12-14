@@ -1,6 +1,6 @@
 import * as T from './three-0.180.0.js?rev=drift-102';
 
-import {memory,capacity,breathe,speed} from './memory.js?rev=drift-120';
+import {memory,capacity,mood,breathe,speed} from './memory.js?rev=drift-122';
 
 const {sin,cos,PI,min,max}=Math,turn=2*PI,V=T.Vector3;
 export const step=.375,rings=144,sides=112;
@@ -80,9 +80,9 @@ varying vec3 eye,surface;
 varying vec2 st;
 vec2 noise2d(vec2 p){return texture2D(flow,p).rg-.5;}
 `;
-function walls(geometry,time,lens,chamber,traces,traceCount){
+function walls(geometry,time,lens,chamber,horizon,traces,traceCount){
  const mesh=new T.Mesh(geometry,new T.ShaderMaterial({
-  uniforms:{t:time,lens,chamber,traceCount,fronts:{value:traces.fronts},colors:{value:traces.colors},flow:{value:noiseMap()}},side:T.DoubleSide,
+  uniforms:{t:time,lens,chamber,horizon,traceCount,fronts:{value:traces.fronts},colors:{value:traces.colors},flow:{value:noiseMap()}},side:T.DoubleSide,
   vertexShader:common+`
    uniform int traceCount;
    uniform vec4 fronts[${capacity}],colors[${capacity}];
@@ -124,7 +124,7 @@ function walls(geometry,time,lens,chamber,traces,traceCount){
     gl_Position=projectionMatrix*view;
    }`,
   fragmentShader:common+`
-   uniform vec3 lens;
+   uniform vec3 lens,horizon;
    float silk(float x,float w){return w/(w+x*x);}
    void main(){
     float d=length(eye);
@@ -167,6 +167,9 @@ function walls(geometry,time,lens,chamber,traces,traceCount){
     color+=stain*max(.045,.26+.32*b.y+.21*c.x+.37*rim+.96*glint+.43*silk(h,.003));
     float air=smoothstep(6.,19.+chamber.x*2.,d);
     color*=1.-.43*air;
+    vec3 dawn=mix(vec3(.065,.24,.48),vec3(.48,.21,.14),.5+.5*horizon.x);
+    color+=smoothstep(3.,14.,d)*(.35+light+.35*b.y)*(
+      dawn*horizon.y*.14+vec3(.044,.097,.13)*horizon.z*(.72+.6*rim));
     color+=vec3(.056,.163,.18)*smoothstep(13.,31.,d);
     vec3 mist=vec3(.069,.27,.38)+vec3(.035,.077,.09)*sin(st.y*5.+.03*t);
     color=mix(color,mist,smoothstep(8.,33.,d)*.94);
@@ -305,7 +308,7 @@ function spawn(m,id,s,density=1,extra=false){
 export function createCurrent(canvas,{density=1,travel=1}={}){
  const renderer=canvas&&new T.WebGLRenderer({canvas,alpha:false,antialias:true});
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(74,1,.1,62),path=tube(),time={value:0},wallTime={value:0};
- const traces=memory(),traceCount={value:0},chamber={value:new V(0,1,0)};
+ const traces=memory(),traceCount={value:0},chamber={value:new V(0,1,0)},horizon={value:new V()};
  function remember(hit,note,engine){
   const event=traces.add(hit,note,engine);
   if(hit.id===hit.m.id)hit.m.event=event;
@@ -313,7 +316,7 @@ export function createCurrent(canvas,{density=1,travel=1}={}){
  const swarm=lights(time),{positions,style,focus}=swarm,lens={value:new V(0,0,1)};
  if(renderer){
   renderer.setClearColor(0x113d55);
-  scene.add(walls(path.geometry,wallTime,lens,chamber,traces,traceCount),swarm.points);
+  scene.add(walls(path.geometry,wallTime,lens,chamber,horizon,traces,traceCount),swarm.points);
   canvas.addEventListener('webglcontextlost',lose);canvas.addEventListener('webglcontextrestored',restore);
  }
  // Three.js rebuilds programs and uploads on restore. Hold the picture until then.
@@ -380,16 +383,20 @@ export function createCurrent(canvas,{density=1,travel=1}={}){
   swarm.points.geometry.setDrawRange(0,k);
  }
  // reduced is the listener's preference. Ease every consequence of a change, never jump.
- function frame(dt,x,y,reduced,hand,chord,now=0){
+ function frame(dt,x,y,reduced,hand,chord,now=0,outlook=null,level=0){
   if(!dirty&&!dt)return motes;
   dirty=false;
   const t=time.value+=dt;
   calm=calm===null?+reduced:calm+(+reduced-calm)*(1-Math.exp(-dt/.8));
   if(Math.abs(calm-reduced)<.002)calm=+reduced;
   pace+=(target.travel-pace)*(1-Math.exp(-dt/1.4));
-  // The wall keeps a faint, slow life even when the camera holds still.
-  wallTime.value+=dt*(1-.88*calm);
-  breathe(chamber.value,dt,wallTime.value,chord,calm);
+  // Freeze wall motion with the camera. Harmony still changes the light.
+  wallTime.value+=dt*(1-calm);
+  breathe(chamber.value,dt,wallTime.value,chord,calm,outlook?.held);
+  const far=horizon.value,k=1-Math.exp(-dt/.46);
+  far.x+=(mood(outlook?.next)[2]-far.x)*k;
+  far.y+=((outlook?.amount??0)-far.y)*k;
+  far.z+=(level-far.z)*(1-Math.exp(-dt/.85));
   traceCount.value=traces.update(now,calm);
   const travel=dt*speed(t)*pace;
   distance+=travel*(1-calm);

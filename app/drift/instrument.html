@@ -8,7 +8,7 @@
 <meta name="description" content="Drift through a luminous current and play the lights you pass.">
 <title>Drift · Flow</title>
 <link rel="icon" href="/icon.svg">
-<link rel="stylesheet" href="/drift/style.css?rev=drift-121">
+<link rel="stylesheet" href="/drift/style.css?rev=drift-122">
 </head>
 <body>
 <main tabindex="0" role="application" aria-label="Drift" aria-describedby="keys">
@@ -41,13 +41,32 @@
 </div>
 </header>
 <button id="reveal" type="button" tabindex="-1" aria-hidden="true" title="Show controls"><i></i><i></i><i></i></button>
-<section id="ribbon" aria-label="Weightless chord ribbon" hidden>
+<section id="ribbon" aria-label="Chord ribbon" hidden>
 <div class="ribbon-tools">
-<span>Weightless</span>
+<button id="browse" aria-controls="harmony" aria-expanded="false" title="Choose a progression and adjust Undercurrent"><span id="song">Weightless</span></button>
 <button id="timing" type="button" title="Switch between Free and Quantized timing">Free</button>
 <button id="advance" type="button" aria-pressed="true">Auto advance</button>
 <button id="pin" type="button" title="Pin chord ribbon" aria-label="Pin chord ribbon" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3h8l-1 7 3 4v1H6v-1l3-4zM12 15v6"/></svg></button>
 </div>
+<section id="harmony" role="dialog" aria-label="Progression and Undercurrent" hidden>
+<div class="modes">
+<button id="library" aria-pressed="true" aria-controls="presets">Progressions</button>
+<button id="custom" aria-pressed="false" aria-controls="editor">Custom</button>
+<button id="dismiss" aria-label="Close progression browser">×</button>
+</div>
+<div id="presets" aria-label="Flow progressions" role="group"></div>
+<form id="editor" hidden>
+<p>Choose a root and quality, or type a chord like Am7.</p>
+<div id="slots"></div>
+<div class="action"><span id="validation" role="status"></span><button id="apply">Apply chords</button></div>
+</form>
+<div class="transpose">
+<span>Transpose</span>
+<button id="lower" aria-label="Down one semitone">−</button><output id="shift"></output><button id="raise" aria-label="Up one semitone">+</button>
+<button id="reset" title="Return to the original key">Reset</button>
+</div>
+<div class="under"><label for="undercurrent">Undercurrent</label><input id="undercurrent" type="range" min="0" max="100" value="0"><output id="depth" for="undercurrent">Off</output></div>
+</section>
 <div id="pads" role="group" aria-label="Play chords" aria-describedby="keys">
 <button id="pad0" type="button" aria-keyshortcuts="1"><small aria-hidden="true">1</small><span>Dmaj7</span></button>
 <button id="pad1" type="button" aria-keyshortcuts="2"><small aria-hidden="true">2</small><span>A</span></button>
@@ -61,5 +80,5 @@
 <p id="keys" hidden>Move the field with the arrow keys. Hold Shift to gather. Space plays or pauses. Escape shows the controls. Play chords with 1 through 4. Hold to sustain. Use brackets to lower or raise the register, or drag vertically on a chord.</p>
 </footer>
 <script src="/vendor/WebAudioFontPlayer.js"></script>
-<script type="module" src="/drift/main.js?rev=drift-121"></script>
+<script type="module" src="/drift/main.js?rev=drift-122"></script>
 </body></html>

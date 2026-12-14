@@ -1,3 +1,4 @@
+import {parseChord} from '../music.js?rev=chaos-86';
 import {envelopeLevel} from '../visible-sound.js?rev=fluid-feedback-82';
 import {delaySeconds} from '../timing.js?rev=gestures-32-echo52';
 
@@ -8,12 +9,22 @@ const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x);};
 // Weightless. Both major sevenths open out, with a warmer resolution on G.
 const moods={Dmaj7:[.21,.035,.38],A:[.05,.012,.12],Bm7:[-.09,-.087,-.88],Gmaj7:[.32,.074,.74]};
 const neutral=[0,0,0];
+export function mood(symbol){
+ if(!symbol)return neutral;
+ if(!moods[symbol]){
+  const notes=parseChord(symbol),root=notes[0],third=notes[1]-root;
+  const hue=Math.sin((root-48)*Math.PI/6);
+  const warmth=notes[2]-root===6?-.84:third===3?-.48:third===4?.43:.06;
+  moods[symbol]=[.07+.14*warmth+.06*(notes.length-3),.075*warmth+.025*hue,warmth+.27*hue];
+ }
+ return moods[symbol];
+}
 // calm runs from 0 (full motion) to 1 (reduced). Booleans still work.
-export function breathe(v,dt,t,chord,calm){
- const [width,light,warm]=moods[chord]??neutral;
+export function breathe(v,dt,t,chord,calm,held=false){
+ const [width,light,warm]=mood(chord);
  const k=1-Math.exp(-dt/1.65),opening=(.5+.5*Math.sin(.054*t-1.4))**4;
  // Reserve the original 3.34-unit sight corridor even in the deepest trough.
- v.x+=k*(1-calm)*(Math.max(-.13,width+.14*Math.sin(.097*t)+.76*opening)-v.x);
+ v.x+=k*(1-calm)*(Math.max(-.13,width+(held?.34:0)+.14*Math.sin(.097*t)+.76*opening)-v.x);
  v.y+=k*(1+light+.105*Math.sin(.074*t)+.055*Math.sin(.033*t)-v.y);
  v.z+=k*(warm+.22*Math.sin(.041*t)-v.z);
 }

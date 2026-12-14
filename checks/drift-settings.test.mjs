@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {normalizeSettings,loadSettings,saveSettings,settingsKey,multiplier} from '../public/drift/settings.js';
 import {normalizeSettings as fromAudio,settingsKey as audioKey} from '../public/drift/audio.js';
-const defaults={soundscape:'stillwater',bpm:64,volume:70,density:1,travel:1,motion:'system',auto:true,timing:'free',pinned:false};
+const defaults={soundscape:'stillwater',bpm:64,volume:70,density:1,travel:1,motion:'system',auto:true,timing:'free',pinned:false,progression:'weightless',custom:['Dmaj7','A','Bm7','Gmaj7'],transpose:0,undercurrent:0};
 assert.deepEqual(fromAudio({bpm:70}),normalizeSettings({bpm:70}));assert.equal(audioKey,'chromaflow-drift-v1');assert.equal(settingsKey,audioKey);
 for(const garbage of [undefined,null,0,'x',[],{soundscape:'__proto__',bpm:Infinity,volume:'70',density:NaN,travel:{},motion:'fast'}])assert.deepEqual(normalizeSettings(garbage),defaults);
 // Phase 1–4 saves keep their values and gain the Phase 4 experience for everything new.

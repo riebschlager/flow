@@ -236,13 +236,13 @@ const near=(a,b,e,m)=>assert.ok(Math.abs(a-b)<=e,`${m}: ${a} vs ${b}`);
 // ── Settings: compatibility, persistence, isolation ──
 {
  const {page,drift,run}=open({saved:{soundscape:'glasshouse',bpm:65,volume:50}});
- assert.deepEqual(drift.audio.settings,{soundscape:'glasshouse',bpm:65,volume:50,density:1,travel:1,motion:'system',auto:true,timing:'free',pinned:false});
+ assert.deepEqual(drift.audio.settings,{soundscape:'glasshouse',bpm:65,volume:50,density:1,travel:1,motion:'system',auto:true,timing:'free',pinned:false,progression:'weightless',custom:['Dmaj7','A','Bm7','Gmaj7'],transpose:0,undercurrent:0});
  assert.equal(page.inputs.soundscape.value,'glasshouse');assert.equal(page.inputs.density.value,100);
  page.storage.setItem('chromaflow-workspace-v1','{"flow":true}');
  page.inputs.density.value='150';page.inputs.density.dispatch('input');
  page.inputs.travel.value='50';page.inputs.travel.dispatch('input');
  page.inputs.motion.value='reduce';page.inputs.motion.dispatch('input');
- assert.deepEqual(JSON.parse(page.storage.getItem(settingsKey)),{soundscape:'glasshouse',bpm:65,volume:50,density:1.5,travel:.5,motion:'reduce',auto:true,timing:'free',pinned:false});
+ assert.deepEqual(JSON.parse(page.storage.getItem(settingsKey)),{soundscape:'glasshouse',bpm:65,volume:50,density:1.5,travel:.5,motion:'reduce',auto:true,timing:'free',pinned:false,progression:'weightless',custom:['Dmaj7','A','Bm7','Gmaj7'],transpose:0,undercurrent:0});
  assert.equal(page.storage.getItem('chromaflow-workspace-v1'),'{"flow":true}','Flow storage is untouched');
  assert.equal(page.inputs.density.getAttribute('aria-valuetext'),'1.5× density');
  assert.equal(page.doc.getElementById('crowd').textContent,'1.5×');

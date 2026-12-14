@@ -1,8 +1,8 @@
-import {createRibbon} from './ribbon.js?rev=drift-121';
-import {createField} from './field.js?rev=drift-120';
-import {createCurrent} from './tunnel.js?rev=drift-120';
-import {DriftAudio} from './audio.js?rev=drift-121';
-import {names,loadSettings,saveSettings,multiplier} from './settings.js?rev=drift-121';
+import {createRibbon} from './ribbon.js?rev=drift-122';
+import {createField} from './field.js?rev=drift-122';
+import {createCurrent} from './tunnel.js?rev=drift-122';
+import {DriftAudio} from './audio.js?rev=drift-122';
+import {names,loadSettings,saveSettings,multiplier} from './settings.js?rev=drift-122';
 
 const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
 const controls='a,button,input,select,textarea,summary,label,[contenteditable],#panel';
@@ -34,6 +34,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
   audio.contact(px,voice,level,hit,note=>current?.remember(hit,note,audio.engine));
  });
  const audio=new DriftAudio(settings,changed,engine,timer);
+ audio.onSequence=persist;
  const ribbon=createRibbon({audio,$,on,doc,show,persist,blocked:()=>!panel.hidden});
  const reduced=()=>audio.settings.motion==='reduce'||audio.settings.motion==='system'&&system.matches;
  const now=()=>audio.engine.ctx?.currentTime??0;
@@ -101,16 +102,16 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
   body.classList.toggle('swapping',!!audio.target);
  }
  on(panel,'input',e=>{
-  const s=audio.settings,key=Object.keys(fields).find(k=>fields[k]===e.target);
+  const key=Object.keys(fields).find(k=>fields[k]===e.target);
   if(!key)return;
   const raw=e.target.value,value=key==='soundscape'||key==='motion'?raw:key==='density'||key==='travel'?raw/100:+raw;
-  audio.configure(key==='soundscape'?{soundscape:value}:{...s,soundscape:s.soundscape,[key]:value});
+  audio.configure({[key]:value});
   current?.tune(audio.settings);
   showSettings();persist();
  });
  on($('retry'),'click',()=>{audio.retry();showSettings();});
  function openPanel(focus){
-  panel.hidden=false;settingsButton.setAttribute('aria-expanded','true');body.classList.add('tuning');
+  ribbon.browser?.close();panel.hidden=false;settingsButton.setAttribute('aria-expanded','true');body.classList.add('tuning');
   release();show();
   if(focus)fields.soundscape.focus();
  }
@@ -147,6 +148,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
  on(main,'pointerdown',e=>{
   if(e.isPrimary===false&&(!ribbon.touching||held!==null))return;
   // An outside press closes the panel. It never also plays, moves or gathers.
+  if(ribbon.browser?.open){swallow=e.pointerId;ribbon.browser.close();gesture.relocate();return;}
   if(!panel.hidden){swallow=e.pointerId;closePanel(false);gesture.relocate();return;}
   if(e.button!==0)return;
   if(e.pointerType!=='mouse')gesture.relocate();
@@ -237,7 +239,7 @@ export function mount({doc=document,win=window,storage=globalThis.localStorage,e
   flow+=(goal-flow)*(1-Math.exp(-dt/.35));
   if(!goal&&flow<.003)flow=0;
   if(audio.playing){audio.harmony.tick();ribbon.draw();}
-  const motes=current.frame(dt*flow,2*x-1,2*y-1,reduced(),hand,audio.playing?audio.chord():null,now());
+  const motes=current.frame(dt*flow,2*x-1,2*y-1,reduced(),hand,audio.playing?audio.chord():null,now(),audio.playing?audio.harmony.outlook():null,audio.playing?audio.settings.undercurrent/100:0);
   if(audio.playing)gesture.update(motes,hand,dt,now());
   if(flow)govern(dt,stamp/1000);
  }

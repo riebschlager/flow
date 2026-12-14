@@ -1,3 +1,4 @@
+import {OUTPUT_MAKEUP} from '../output.js?rev=levels-38';
 import {parseChord} from '../music.js?rev=chaos-86';
 
 // Already loaded with each scene. Keep the most percussive and spectral colors for the motes.
@@ -39,14 +40,27 @@ export function arrange(symbol,register=0,previous=[]){
 // Each strike owns only its own sources, even after WebAudioFont reuses an envelope.
 export class ChordVoices{
  constructor(engine,fail){this.engine=engine;this.fail=fail;this.tails=[];}
+ active(){
+  const {ctx,player}=this.engine;
+  let count=0;
+  for(const e of player?.envelopes??[])if(e.when+e.duration>ctx.currentTime)count++;
+  return count;
+ }
  prepare(symbol,scene,register,when,soft=false){
+  const pressure=this.active();
+  if(pressure>=46){
+   // Drop the oldest releases before the shared engine has to steal a note.
+   for(const group of this.tails.splice(0,Math.max(0,this.tails.length-1))){
+    for(const part of group.parts)this.trim(part,this.engine.ctx.currentTime);
+   }
+  }
   const pitches=arrange(symbol,register,register===this.previousRegister?this.previous:[]);
   const [key,level,attack]=palettes[scene],rise=soft?.19:attack;
   const group={pitches,register,parts:[],when,scene,run:new AbortController()};
   pitches.forEach((pitch,i)=>{
    const at=when+[0,.014,.033,.049,.072,.09][i];
    const weight=i===0?.59-register*.14:i===pitches.length-1?.87:1;
-   const scale=level*weight*(1-.11*register);
+   const scale=(pressure>=36?.76:1)*level*weight*(1-.11*register);
    this.start(group,key,pitch,at,rise,scale,i?(i-2.5)*.095:0,4700+register*1400);
   });
   return group;
@@ -83,15 +97,23 @@ export class ChordVoices{
   env.gain.setTargetAtTime(.00001,at,time);
   source.stop(stop);env.duration=stop-env.when;
  }
+ trim({env,source},now){
+  if(env.audioBufferSourceNode!==source||env.when+env.duration<now+.06)return;
+  if(env.when>now){source.stop(now);env.duration=0;return;}
+  if(env.gain.cancelAndHoldAtTime)env.gain.cancelAndHoldAtTime(now);
+  else env.gain.cancelScheduledValues(now);
+  env.gain.setTargetAtTime(.00001,now,.009);
+  source.stop(now+.055);env.duration=now+.055-env.when;
+ }
  release(time=.36){
   if(!this.live)return;
   const now=this.engine.ctx.currentTime,group=this.live;
   this.live=null;group.end=[now,time];
   for(const part of group.parts)this.fade(part,now,time);
   this.tails.push(group);
-  if(this.tails.length>4){
+  if(this.tails.length>3){
    const oldest=this.tails.shift();
-   for(const part of oldest.parts)if(part.env.when+part.env.duration>now+.15)this.fade(part,now,.022);
+   for(const part of oldest.parts)this.trim(part,now);
   }
  }
  play(group,held){
@@ -99,6 +121,16 @@ export class ChordVoices{
   if(!held)this.release();
  }
  sustain(now){
+  // Reserve output headroom before overlapping attacks reach the final guard.
+  // Leave normal playback at Flow's fixed gain, recover slowly after a burst.
+  const makeup=this.engine.output?.makeup.gain;
+  if(makeup){
+   const load=this.active(),target=load>=28?.52:load>=17?.76:1;
+   if(target!==this.headroom){
+    makeup.setTargetAtTime(OUTPUT_MAKEUP*target,now,target<(this.headroom??1)?.018:.75);
+    this.headroom=target;
+   }
+  }
   if(!this.live)return;
   // The piano loop alone is nearly silent after its hammer fades. Let two
   // middle voices blossom under longer holds, leaving short taps entirely piano.

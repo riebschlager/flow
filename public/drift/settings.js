@@ -1,3 +1,4 @@
+import {sequence} from './progressions.js?rev=drift-122';
 import {DEFAULT_MASTER_VOLUME} from '../output.js?rev=levels-38';
 
 export const settingsKey='chromaflow-drift-v1';
@@ -10,7 +11,8 @@ const scale=v=>Math.round(bound(v,.5,1.5,1)*20)/20;
 // Phase 1 saved only soundscape, bpm and volume. Missing fields keep the Phase 4 experience.
 export function normalizeSettings(value){
  const key=value?.soundscape;
- return {soundscape:typeof key==='string'&&Object.hasOwn(names,key)?key:'stillwater',bpm:Math.round(bound(value?.bpm,40,120,64)),
+ return {...sequence(value),undercurrent:Math.round(bound(value?.undercurrent,0,100,0)),
+  soundscape:typeof key==='string'&&Object.hasOwn(names,key)?key:'stillwater',bpm:Math.round(bound(value?.bpm,40,120,64)),
   volume:Math.round(bound(value?.volume,0,100,DEFAULT_MASTER_VOLUME)),density:scale(value?.density),travel:scale(value?.travel),
   motion:motions.includes(value?.motion)?value.motion:'system',
   auto:value?.auto!==false,timing:value?.timing==='quantized'?'quantized':'free',pinned:value?.pinned===true};

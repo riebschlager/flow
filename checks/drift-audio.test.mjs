@@ -8,7 +8,7 @@ const flush=()=>{const t=pendingTimer;pendingTimer=null;t?.fn();};
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 const engine={ctx,cancels:0,initialize:async()=>{},update(){},setPlaying(on){this.playing=on;if(!on)this.cancels++;},load(key){loads.push(key);},note(...args){notes.push(args);}};
 const audio=new DriftAudio(null,()=>{},engine,timer);
-assert.deepEqual(normalizeSettings({soundscape:'constructor',volume:null,bpm:'bad'}),{soundscape:'stillwater',volume:70,bpm:64,density:1,travel:1,motion:'system',auto:true,timing:'free',pinned:false});
+assert.deepEqual(normalizeSettings({soundscape:'constructor',volume:null,bpm:'bad'}),{soundscape:'stillwater',volume:70,bpm:64,density:1,travel:1,motion:'system',auto:true,timing:'free',pinned:false,progression:'weightless',custom:['Dmaj7','A','Bm7','Gmaj7'],transpose:0,undercurrent:0});
 await audio.contact(.5,0);assert.equal(notes.length,0);
 await audio.start();
 assert.deepEqual(loads,soundscapes.stillwater.voices);

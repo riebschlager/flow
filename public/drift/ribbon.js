@@ -1,10 +1,13 @@
+import {createBrowser} from './browser.js?rev=drift-122';
 // A single performing hand on the ribbon, independent of the gathering hand.
 export function createRibbon({audio,$,on,doc,show,persist,blocked}){
  const h=audio.harmony,root=$('ribbon'),pads=$('pads'),timing=$('timing'),pin=$('pin'),advance=$('advance');
+ const browser=$('harmony')&&createBrowser({audio,$,doc,on,show,persist});
  const buttons=h.chords.map((_,i)=>$('pad'+i));
  let owner=null,slot=null,register=0,keyboard=0,over=false,last='';
  function sync(){
   const s=audio.settings;
+  browser?.sync();
   root.hidden=!audio.playing;
   root.classList.toggle('pinned',s.pinned);
   pin.setAttribute('aria-pressed',s.pinned);
@@ -18,18 +21,20 @@ export function createRibbon({audio,$,on,doc,show,persist,blocked}){
  on(pin,'click',()=>change({pinned:!audio.settings.pinned}));
  on(advance,'click',()=>change({auto:!h.auto}));
  on(timing,'click',()=>change({timing:audio.settings.timing==='free'?'quantized':'free'}));
- on(root,'contextmenu',e=>e.preventDefault());
+ on(pads,'contextmenu',e=>e.preventDefault());
  on(root,'pointerenter',e=>{if(e.pointerType==='mouse')over=true;});
  on(root,'pointerleave',()=>{over=false;});
  on(root,'focusin',show);
  function draw(){
-  const state=[h.slot,h.pending?.slot,h.held,register,slot].join('/');
+  const state=[...h.chords,h.pending?.sequence?.progression,h.pending?.sequence?.transpose,h.slot,h.pending?.slot,h.held,register,slot].join('/');
   if(last!==state){
-   last=state;
+   last=state;browser?.sync();
    buttons.forEach((button,i)=>{
     const queued=h.pending?.slot===i;
+    const label=button.querySelector?.('span');
+    if(label&&label.textContent!==h.chords[i])label.textContent=h.chords[i];
     button.setAttribute('aria-current',i===h.slot);
-    button.setAttribute('aria-label',h.chords[i]+(queued?', queued':''));
+    button.setAttribute('aria-label',h.chords[i]+(queued?', queued '+h.pending.chords[i]:''));
     button.classList.toggle('queued',queued);
     button.classList.toggle('down',i===slot);
     button.style.setProperty('--height',i===slot?(50-register*42)+'%':'80%');
@@ -94,6 +99,6 @@ export function createRibbon({audio,$,on,doc,show,persist,blocked}){
  on(doc,'keyup',e=>{
   if(owner===digit(e)||owner==='button'&&(e.key===' '||e.key==='Enter'))lift();
  });
- return {sync,draw,cancel(){lift(true);over=false;},get touching(){return typeof owner==='number';},
-  engaged:()=>!audio.settings.pinned&&(owner!==null||over||root.contains(doc.activeElement)&&doc.activeElement.matches(':focus-visible'))};
+ return {sync,draw,browser,cancel(){lift(true);over=false;},get touching(){return typeof owner==='number';},
+  engaged:()=>browser?.open||!audio.settings.pinned&&(owner!==null||over||root.contains(doc.activeElement)&&doc.activeElement.matches(':focus-visible'))};
 }

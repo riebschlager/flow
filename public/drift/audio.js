@@ -1,7 +1,7 @@
-import {AmbientAudio,progressions,soundscapes,parseChord,pitchForPosition} from '../music.js?rev=chaos-86';
-import {normalizeSettings,names,settingsKey} from './settings.js?rev=drift-121';
+import {AmbientAudio,soundscapes,parseChord,pitchForPosition} from '../music.js?rev=chaos-86';
+import {normalizeSettings,names,settingsKey} from './settings.js?rev=drift-122';
 
-import {Harmony} from './harmony.js?rev=drift-121';
+import {Harmony} from './harmony.js?rev=drift-122';
 
 export {normalizeSettings,names,settingsKey};
 const bound=(v,min,max,fallback)=>Number.isFinite(v)?Math.min(max,Math.max(min,v)):fallback;
@@ -21,7 +21,7 @@ export class DriftAudio{
   // Opt into WebAudioFont visual curves. Read them from the matching returned envelope.
   engine.onVisualNote??=()=>{};
   this.engine=engine;this.settings=normalizeSettings(settings);this.onChange=onChange;this.timer=timer;
-  this.harmony=new Harmony(this,progressions.weightless);
+  this.harmony=new Harmony(this);
   this.state='idle';this.beats=0;this.choice=0;this.target=null;this.failed=null;this.notice='';
  }
  setState(state){this.state=state;this.onChange(state);}
@@ -29,7 +29,7 @@ export class DriftAudio{
  get playing(){return this.state==='playing';}
  get active(){return this.playing||this.state==='loading';}
  position(){return this.beats+(this.playing?(this.engine.ctx.currentTime-this.origin)*this.settings.bpm/60:0);}
- chord(ahead=0){const h=this.harmony;return h.chords[h.index(this.position()+ahead*this.settings.bpm/60)];}
+ chord(ahead=0){const h=this.harmony;return h.symbol(this.position()+ahead*this.settings.bpm/60);}
  // Fade the master, then clear the queue. Never cut ringing envelopes at full level.
  quiet(suspend){
   const engine=this.engine;
@@ -44,16 +44,16 @@ export class DriftAudio{
   },release*1000);
  }
  pause(state='paused'){
-  if(this.playing){this.harmony.release(true);this.beats=this.position();}
+  if(this.playing){this.harmony.release(true);this.harmony.bed.silence();this.beats=this.position();}
   this.run?.abort();this.quiet(state==='suspended');this.setState(state);
  }
  // Hidden pages and interrupted contexts. A deliberate pause is never overridden.
  suspend(){if(this.active)this.pause('suspended');}
  resume(){if(this.state==='suspended')return this.start({auto:true});}
  configure(value){
+  if(this.playing)this.harmony.tick();
   const next=normalizeSettings({...this.settings,...value}),engine=this.engine;
   if(this.playing){
-   this.harmony.tick();
    if(next.bpm!==this.settings.bpm)this.harmony.reschedule();
    this.beats=this.position();this.origin=engine.ctx.currentTime;
   }
@@ -86,6 +86,7 @@ export class DriftAudio{
  retry(){if(this.failed)return this.select(this.failed.key);}
  commit(key){
   const preset=soundscapes[key],engine=this.engine;
+  this.harmony.reschedule();
   this.settings={...this.settings,soundscape:key};
   engine.reverb=preset.reverb/100;engine.delay=preset.delay/100;engine.update();
   this.notify();
@@ -120,6 +121,9 @@ export class DriftAudio{
  }
  async contact(x,color,level=.72,hit,emit){
   if(!this.playing)return;
+  // Leave room for a hand, a prepared strike and its release. Never start
+  // just part of a rare encounter when the shared sample pool is busy.
+  if(this.harmony.voices.active()+(hit?.rare?3:1)>40)return;
   const {signal}=this.run,voice=soundscapes[this.settings.soundscape].voices[color];
   const ahead=.008,when=this.engine.ctx.currentTime+ahead;
   const chord=this.chord(ahead),gain=bound(level,.2,.85,.72);
@@ -142,7 +146,7 @@ export class DriftAudio{
   catch(error){if(!signal.aborted){this.notice=error?.message||'Sound could not load.';this.pause('error');}}
  }
  destroy(){
-  this.harmony.release(true);this.choice++;this.run?.abort();this.timer.clearTimeout(this.fade);
+  this.harmony.release(true);this.harmony.bed.silence();this.choice++;this.run?.abort();this.timer.clearTimeout(this.fade);
   if(this.engine.ctx){this.engine.setPlaying(false);this.engine.ctx.close?.().catch(()=>{});this.engine.ctx=null;}
   this.state='idle';
  }
